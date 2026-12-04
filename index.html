@@ -153,7 +153,7 @@ function render(){
  for(const id of ['winner','homeTeam','awayTeam','chartTeam','fixtureA','fixtureB']){const e=document.getElementById(id),old=e.value;e.innerHTML=opts;if(activeTeams().some(t=>t.id===old))e.value=old}
  const hs=document.getElementById('homeTeam'),as=document.getElementById('awayTeam');
  if(activeTeams().length>1&&hs.value===as.value)as.value=activeTeams().find(t=>t.id!==hs.value)?.id||as.value;
- const winSel=document.getElementById('winner'),oldWinner=winSel.value;winSel.innerHTML=[hs.value,as.value].filter(Boolean).map(id=>{const t=teams().find(x=>x.id===id);return `<option value="${id}">${esc(t?.name||'Команда')} · ${id===h?'дома':'в гостях'}</option>`}).join('');winSel.value=[hs.value,as.value].includes(oldWinner)?oldWinner:hs.value;
+ const winSel=document.getElementById('winner'),oldWinner=winSel.value;winSel.innerHTML=[hs.value,as.value].filter(Boolean).map(id=>{const t=teams().find(x=>x.id===id);return `<option value="${id}">${esc(t?.name||'Команда')} · ${id===hs.value?'дома':'в гостях'}</option>`}).join('');winSel.value=[hs.value,as.value].includes(oldWinner)?oldWinner:hs.value;
  const csel=document.getElementById('calendarTeam'),cold=csel.value;csel.innerHTML='<option value="all">Все команды</option>'+opts;if(cold==='all'||activeTeams().some(t=>t.id===cold))csel.value=cold;else csel.value='all';
  renderPreview();renderHistory();renderRecent();renderTeams();renderCalendar();renderChart();renderMovers();renderLeagueStats();renderStability();renderArchives();persist();
 }
