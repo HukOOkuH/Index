@@ -250,6 +250,17 @@ function renderForecastAnalytics(){
  }
  const pct=Math.round(correct/sample.length*100),mae=absError/sample.length,brierScore=brier/sample.length;
  el.innerHTML=`<div class="stats"><div class="stat"><b>${sample.length}</b><span>Прогнозов проверено</span></div><div class="stat"><b>${pct}%</b><span>Угадано победителей</span></div><div class="stat"><b>${upsets}</b><span>Неожиданных результатов</span></div><div class="stat"><b>${(mae*100).toFixed(1).replace('.',',')}%</b><span>Средняя ошибка вероятности</span></div><div class="stat"><b>${brierScore.toFixed(3)}</b><span>Brier Score · меньше лучше</span></div><div class="stat"><b>${(confidence/sample.length*100).toFixed(1).replace('.',',')}%</b><span>Средняя уверенность фаворита</span></div></div><p class="small" style="margin-top:10px">Вероятность победы рассчитывается из коэффициента: коэффициент / 10. В выборке могут быть восстановленные прогнозы — они рассчитаны задним числом по доступным данным до матча. Для первых выводов желательно накопить хотя бы 50 матчей, для более надёжной оценки — 100 и больше.</p>`;
+ const bands=[
+  {label:'50–60%',min:.5,max:.6},
+  {label:'60–70%',min:.6,max:.7},
+  {label:'70–80%',min:.7,max:.8},
+  {label:'80–90%',min:.8,max:.9},
+  {label:'90–100%',min:.9,max:1.000001}
+ ];
+ const bandRows=bands.map(b=>{const xs=sample.filter(m=>{const p=Math.max(0,Math.min(1,m.forecast.homeWinProbability)),c=Math.max(p,1-p);return c>=b.min&&c<b.max});const hits=xs.filter(m=>{const p=Math.max(0,Math.min(1,m.forecast.homeWinProbability)),actual=m.winner===(m.homeTeamId||m.teamA)?1:0;return (p>=.5&&actual===1)||(p<.5&&actual===0)}).length;return `<tr><td>${b.label}</td><td>${xs.length}</td><td>${xs.length?Math.round(hits/xs.length*100)+'%':'—'}</td><td>${xs.length?Math.round(xs.reduce((sum,m)=>sum+Math.max(m.forecast.homeWinProbability,1-m.forecast.homeWinProbability),0)/xs.length*100)+'%':'—'}</td></tr>`}).join('');
+ const sources=[{label:'Сохранённые',items:sample.filter(m=>!m.forecast.reconstructed)},{label:'Восстановленные',items:sample.filter(m=>m.forecast.reconstructed)}];
+ const sourceRows=sources.map(x=>{const n=x.items.length,h=x.items.filter(m=>{const p=m.forecast.homeWinProbability,a=m.winner===(m.homeTeamId||m.teamA)?1:0;return (p>=.5&&a===1)||(p<.5&&a===0)}).length;return `<tr><td>${x.label}</td><td>${n}</td><td>${n?Math.round(h/n*100)+'%':'—'}</td></tr>`}).join('');
+ el.innerHTML+=`<h3 style="font-size:15px;margin:16px 0 7px">Точность по уверенности фаворита</h3><table><thead><tr><th>Уверенность</th><th>Матчей</th><th>Точность</th><th>Средняя уверенность</th></tr></thead><tbody>${bandRows}</tbody></table><h3 style="font-size:15px;margin:16px 0 7px">По типу прогноза</h3><table><thead><tr><th>Тип</th><th>Матчей</th><th>Точность</th></tr></thead><tbody>${sourceRows}</tbody></table>`;
  const rows=[...perTeam.values()].filter(x=>x.games).sort((a,b)=>(b.correct/b.games)-(a.correct/a.games));
  teamEl.innerHTML=rows.length?`<table><thead><tr><th>Команда</th><th>Матчей</th><th>Точность</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.name)}</td><td>${x.games}</td><td>${Math.round(x.correct/x.games*100)}%</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Нет данных по командам</div>';
 }
