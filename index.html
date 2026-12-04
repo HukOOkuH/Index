@@ -33,7 +33,7 @@ canvas{width:100%;height:190px;display:block;background:var(--panel2);border-rad
 </style>
 </head>
 <body>
-<header><h1>Индекс силы</h1><small>Личный рейтинг хоккейных команд · версия 4.3</small></header>
+<header><h1>Индекс силы</h1><small>Личный рейтинг хоккейных команд · версия 4.4</small></header>
 <main>
  <div class="row between"><div class="grow"><label for="leagueSelect">Текущая лига</label><select id="leagueSelect"></select></div><button id="addLeagueBtn" style="margin-top:24px">＋ Лига</button></div>
  <nav>
@@ -95,7 +95,7 @@ canvas{width:100%;height:190px;display:block;background:var(--panel2);border-rad
  <section id="settings" class="view" hidden>
   <div class="card"><h2>Резервная копия</h2><p class="small">Экспорт сохранит все лиги, команды, историю и архивы в JSON-файл. Импорт восстановит данные из такого файла.</p><div class="actions"><button class="primary" id="exportBtn">Скачать копию</button><button id="importBtn">Восстановить из файла</button><input id="importFile" type="file" accept="application/json,.json" hidden></div></div>
   <div class="card"><h2>Управление лигой</h2><p class="small">Сброс очистит историю текущей лиги и вернёт команды к стартовым 1000 баллам.</p><div class="actions"><button class="danger" id="resetLeague">Сбросить текущий сезон</button><button class="ghost" id="deleteLeague">Удалить лигу</button></div></div>
-  <div class="card"><h2>О приложении</h2><p class="small">Данные хранятся локально в браузере этого устройства. Резервную копию рекомендуется периодически скачивать и хранить отдельно. Для матчей, сыгранных до версии 4.1, домашняя/гостевая площадка не восстанавливается, если она не была сохранена в записи матча.</p><span class="pill">Индекс силы 4.3</span></div>
+  <div class="card"><h2>О приложении</h2><p class="small">Данные хранятся локально в браузере этого устройства. Резервную копию рекомендуется периодически скачивать и хранить отдельно. Для матчей, сыгранных до версии 4.1, домашняя/гостевая площадка не восстанавливается, если она не была сохранена в записи матча.</p><span class="pill">Индекс силы 4.4</span></div>
  </section>
 </main>
 <dialog id="confirmDialog"><h2 id="dialogTitle">Подтвердите действие</h2><p id="dialogText" class="muted"></p><div class="dialog-actions"><button class="ghost" id="cancelDialog">Отмена</button><button class="danger" id="confirmAction">Подтвердить</button></div></dialog>
