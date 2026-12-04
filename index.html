@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Индекс силы</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#151f30;--panel2:#1d2a3d;--line:#2a3a50;--text:#f2f5f9;--muted:#9aabc0;--green:#39c78a;--red:#ff6b75;--blue:#6ba8ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:22px 18px 14px;background:#101827;position:sticky;top:0;z-index:3;border-bottom:1px solid var(--line)}
+h1{font-size:24px;margin:0 0 4px}header small{color:var(--muted)}
+main{max-width:760px;margin:auto;padding:16px 14px 100px}
+nav{display:flex;gap:7px;overflow:auto;padding:12px 0 4px}
+button,select,input{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:11px 12px}
+button{cursor:pointer}button.primary{background:#176b51;border-color:#238966}button.danger{background:#552630;border-color:#81404b}button.ghost{background:transparent}button.active{background:#25466b;border-color:#4b83c2}
+.tab{white-space:nowrap}.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px;margin:12px 0}
+.row{display:flex;align-items:center;gap:9px}.between{justify-content:space-between}.grow{flex:1;min-width:0}
+h2{font-size:18px;margin:0 0 12px}.muted{color:var(--muted)}.small{font-size:12px;color:var(--muted)}input,select{width:100%;min-width:0}label{display:block;color:var(--muted);font-size:13px;margin:10px 0 6px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:11px 7px;border-bottom:1px solid var(--line)}th{font-size:12px;color:var(--muted);font-weight:600}td:last-child,th:last-child{text-align:right}.rank{color:var(--muted);width:32px}.points{font-weight:700;font-variant-numeric:tabular-nums}.positive{color:var(--green)}.negative{color:var(--red)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.actions button{flex:1}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.full{grid-column:1/-1}
+.match{padding:12px 0;border-bottom:1px solid var(--line)}.match:last-child{border:0}.match strong{display:block}.empty{text-align:center;padding:25px 10px;color:var(--muted)}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;max-width:440px;width:calc(100% - 32px);max-height:85vh;overflow:auto}dialog::backdrop{background:#0009}.dialog-actions{display:flex;gap:8px;margin-top:16px}.dialog-actions button{flex:1}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#26374c;padding:10px 16px;border-radius:20px;display:none;z-index:10;box-shadow:0 5px 25px #0008}
+.team-tools{display:flex;gap:6px;flex-wrap:wrap}.team-tools button{padding:7px 9px;font-size:12px}
+</style>
+</head>
+<body>
+<header><h1>Индекс силы</h1><small>Рейтинг команд по результатам матчей</small></header>
+<main>
+  <div class="row between"><div class="grow"><label for="leagueSelect">Текущая лига</label><select id="leagueSelect"></select></div><button id="addLeagueBtn" style="margin-top:26px">＋ Лига</button></div>
+  <nav>
+    <button class="tab active" data-tab="rating">🏆 Рейтинг</button>
+    <button class="tab" data-tab="match">＋ Матч</button>
+    <button class="tab" data-tab="history">↺ История</button>
+    <button class="tab" data-tab="manage">⚙ Команды</button>
+  </nav>
+  <section id="rating" class="view"><div class="card"><div class="row between"><h2>Таблица силы</h2><span class="small" id="teamCount"></span></div><div id="standings"></div></div></section>
+  <section id="match" class="view" hidden><div class="card"><h2>Добавить результат</h2>
+    <label>Победитель</label><select id="winner"></select><label>Проигравший</label><select id="loser"></select>
+    <label>Исход матча</label><select id="outcome"><option value="regular">Победа в основное время — 25%</option><option value="ot">Победа в овертайме — 12,5%</option></select>
+    <div class="card" style="margin:14px 0 0;background:var(--panel2)"><div class="small">ПРЕДВАРИТЕЛЬНЫЙ РАСЧЁТ</div><div id="preview" class="muted" style="margin-top:8px">Выберите команды</div></div>
+    <div class="actions"><button class="primary" id="saveMatch">Сохранить результат</button></div>
+  </div></section>
+  <section id="history" class="view" hidden><div class="card"><h2>История событий</h2><div class="small" style="margin-bottom:10px">Здесь отображаются матчи и ручные корректировки рейтинга.</div><div id="matches"></div></div></section>
+  <section id="manage" class="view" hidden>
+    <div class="card"><h2>Добавить команду</h2><div class="row"><input id="teamName" placeholder="Название команды"><button class="primary" id="addTeam">Добавить</button></div><label>Стартовый индекс</label><input id="newTeamStart" type="number" step="0.01" value="1000"></div>
+    <div class="card"><h2>Команды лиги</h2><div id="teamList"></div></div>
+    <div class="card"><h2>Управление лигой</h2><p class="small">Сброс удалит историю матчей и ручных корректировок, вернув каждую команду к её стартовому индексу.</p><div class="actions"><button class="danger" id="resetLeague">Сбросить рейтинг лиги</button><button class="ghost" id="deleteLeague">Удалить лигу</button></div></div>
+  </section>
+</main>
+<dialog id="editDialog"><h2 id="editTitle">Изменить</h2><div id="editBody"></div><div class="dialog-actions"><button class="ghost" id="editCancel">Отмена</button><button class="primary" id="editSave">Сохранить</button></div></dialog>
+<dialog id="confirmDialog"><h2 id="dialogTitle">Подтвердите действие</h2><p id="dialogText" class="muted"></p><div class="dialog-actions"><button class="ghost" id="cancelDialog">Отмена</button><button class="danger" id="confirmAction">Подтвердить</button></div></dialog>
+<div id="toast"></div>
+<script>
+const KEY='indeks-sily-v1';
+const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+let db=load(), current=db.leagues[0]?.id||null, pending=null, editPending=null;
+function load(){
+ try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Array.isArray(x.leagues)){x.leagues.forEach(l=>{l.teams ||= [];l.teams.forEach(t=>{t.startPoints=Number.isFinite(t.startPoints)?t.startPoints:1000;t.points=t.startPoints;t.deleted=!!t.deleted});if(!Array.isArray(l.events)){l.events=(l.matches||[]).map(m=>({...m,type:'match'}));}delete l.matches;l.events.forEach(e=>e.type ||= 'match')});return x}}catch(e){}
+ return {leagues:[{id:uid(),name:'Моя лига',teams:[],events:[]}]}
+}
+function persist(){localStorage.setItem(KEY,JSON.stringify(db))}
+function league(){return db.leagues.find(x=>x.id===current)}
+function teams(){return league()?.teams||[]}
+function activeTeams(){return teams().filter(t=>!t.deleted)}
+function fmt(n){return Number(n).toLocaleString('ru-RU',{maximumFractionDigits:2})}
+function toast(s){const el=document.getElementById('toast');el.textContent=s;el.style.display='block';setTimeout(()=>el.style.display='none',2200)}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function recalc(){
+ const l=league();if(!l)return;const map=new Map(l.teams.map(t=>[t.id,Number(t.startPoints??1000)]));
+ for(const e of l.events){
+  if(e.type==='adjust'){if(map.has(e.teamId))map.set(e.teamId,Number(e.target));continue}
+  if(!map.has(e.winner)||!map.has(e.loser))continue;
+  const loser=map.get(e.loser),transfer=loser*(e.outcome==='ot'?.125:.25);
+  map.set(e.loser,loser-transfer);map.set(e.winner,map.get(e.winner)+transfer);
+ }
+ for(const t of l.teams)t.points=map.get(t.id)??Number(t.startPoints??1000);
+}
+function render(){
+ const sel=document.getElementById('leagueSelect');sel.innerHTML=db.leagues.map(l=>`<option value="${l.id}" ${l.id===current?'selected':''}>${esc(l.name)}</option>`).join('');
+ if(!league())return;recalc();const sorted=activeTeams().slice().sort((a,b)=>b.points-a.points||a.name.localeCompare(b.name,'ru'));
+ document.getElementById('teamCount').textContent=sorted.length+' команд';
+ document.getElementById('standings').innerHTML=sorted.length?`<table><thead><tr><th>Место</th><th>Команда</th><th>Баллы</th></tr></thead><tbody>${sorted.map((t,i)=>`<tr><td class="rank">${i+1}</td><td>${esc(t.name)}</td><td class="points">${fmt(t.points)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Пока нет команд. Добавьте первую во вкладке «Команды».</div>';
+ const opts=activeTeams().map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');
+ for(const id of ['winner','loser']){const e=document.getElementById(id),old=e.value;e.innerHTML=opts;if(activeTeams().some(t=>t.id===old))e.value=old}
+ renderPreview();renderHistory();renderTeams();persist();
+}
+function renderPreview(){const w=teams().find(t=>t.id===document.getElementById('winner').value),l=teams().find(t=>t.id===document.getElementById('loser').value),el=document.getElementById('preview');if(!w||!l||w.id===l.id){el.textContent='Выберите двух разных команд';return}const delta=l.points*(document.getElementById('outcome').value==='ot'?.125:.25);el.innerHTML=`<div class="row between"><span>${esc(w.name)}</span><b class="positive">+${fmt(delta)}</b></div><div class="row between" style="margin-top:7px"><span>${esc(l.name)}</span><b class="negative">−${fmt(delta)}</b></div>`}
+function eventNames(e){const w=teams().find(t=>t.id===e.winner),l=teams().find(t=>t.id===e.loser);return {w:w?.name||'Удалённая команда',l:l?.name||'Удалённая команда'}}
+function renderHistory(){
+ const el=document.getElementById('matches'),events=league().events;if(!events.length){el.innerHTML='<div class="empty">Событий пока нет</div>';return}
+ el.innerHTML=events.slice().reverse().map(e=>{
+  if(e.type==='adjust'){const t=teams().find(x=>x.id===e.teamId);return `<div class="match"><div class="row between"><div class="grow"><strong>Корректировка: ${esc(t?.name||'Удалённая команда')}</strong><span class="small">${new Date(e.date).toLocaleString('ru-RU')} · ${fmt(e.from)} → ${fmt(e.target)}</span></div><button class="danger" data-undo="${e.id}">Отменить</button></div></div>`}
+  const n=eventNames(e);return `<div class="match"><div class="row between"><div class="grow"><strong>${esc(n.w)} победила ${esc(n.l)}</strong><span class="small">${e.outcome==='ot'?'Овертайм':'Основное время'} · ${new Date(e.date).toLocaleString('ru-RU')}</span></div><div class="team-tools"><button data-edit-match="${e.id}">Изменить</button><button class="danger" data-undo="${e.id}">Отменить</button></div></div></div>`
+ }).join('')
+}
+function renderTeams(){document.getElementById('teamList').innerHTML=activeTeams().length?activeTeams().map(t=>`<div class="match"><div class="row between"><div class="grow"><strong>${esc(t.name)}</strong><span class="small">Текущий: ${fmt(t.points)} · Стартовый: ${fmt(t.startPoints)}</span></div></div><div class="team-tools" style="margin-top:8px"><button data-current="${t.id}">Изменить текущий</button><button data-start="${t.id}">Изменить стартовый</button><button class="danger" data-delete-team="${t.id}">Удалить</button></div></div>`).join(''):'<div class="empty">Команд пока нет</div>'}
+function ask(title,body,fn){pending=fn;document.getElementById('dialogTitle').textContent=title;document.getElementById('dialogText').textContent=body;document.getElementById('confirmDialog').showModal()}
+function showEdit(title,body,fn){editPending=fn;document.getElementById('editTitle').textContent=title;document.getElementById('editBody').innerHTML=body;document.getElementById('editDialog').showModal()}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!==b.dataset.tab);render()});
+document.getElementById('leagueSelect').onchange=e=>{current=e.target.value;render()};
+document.getElementById('addLeagueBtn').onclick=()=>{const name=prompt('Название новой лиги:');if(!name?.trim())return;const l={id:uid(),name:name.trim(),teams:[],events:[]};db.leagues.push(l);current=l.id;persist();render();toast('Лига создана')};
+document.getElementById('addTeam').onclick=()=>{const input=document.getElementById('teamName'),name=input.value.trim(),start=Number(document.getElementById('newTeamStart').value);if(!name)return;if(!Number.isFinite(start)||start<0){toast('Укажите корректный стартовый индекс');return}if(activeTeams().some(t=>t.name.toLowerCase()===name.toLowerCase())){toast('Такая команда уже есть');return}teams().push({id:uid(),name,startPoints:start,points:start,deleted:false});input.value='';document.getElementById('newTeamStart').value='1000';persist();render();toast('Команда добавлена')};
+document.getElementById('saveMatch').onclick=()=>{const winner=document.getElementById('winner').value,loser=document.getElementById('loser').value;if(!winner||!loser||winner===loser){toast('Выберите две разные команды');return}league().events.push({id:uid(),type:'match',winner,loser,outcome:document.getElementById('outcome').value,date:new Date().toISOString()});persist();render();toast('Результат сохранён')};
+['winner','loser','outcome'].forEach(id=>document.getElementById(id).onchange=renderPreview);
+document.getElementById('matches').onclick=e=>{
+ const undo=e.target.dataset.undo,edit=e.target.dataset.editMatch;
+ if(undo){ask('Отменить событие?','Рейтинг будет пересчитан с учётом всех последующих матчей и корректировок.',()=>{league().events=league().events.filter(x=>x.id!==undo);persist();render();toast('Событие отменено')});return}
+ if(edit){const m=league().events.find(x=>x.id===edit);const opts=activeTeams().map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');showEdit('Изменить результат матча',`<label>Победитель</label><select id="edWinner">${opts}</select><label>Проигравший</label><select id="edLoser">${opts}</select><label>Исход</label><select id="edOutcome"><option value="regular">Основное время — 25%</option><option value="ot">Овертайм — 12,5%</option></select>`,()=>{const w=document.getElementById('edWinner').value,l=document.getElementById('edLoser').value;if(!w||!l||w===l){toast('Нужны две разные команды');return}m.winner=w;m.loser=l;m.outcome=document.getElementById('edOutcome').value;persist();render();toast('Матч изменён')});document.getElementById('edWinner').value=m.winner;document.getElementById('edLoser').value=m.loser;document.getElementById('edOutcome').value=m.outcome}
+};
+document.getElementById('teamList').onclick=e=>{
+ const currentId=e.target.dataset.current,startId=e.target.dataset.start,deleteId=e.target.dataset.deleteTeam;
+ if(currentId){const t=teams().find(x=>x.id===currentId);showEdit('Изменить текущий индекс',`<p class="muted">Команда: ${esc(t.name)}<br>Сейчас: ${fmt(t.points)}</p><label>Новый текущий индекс</label><input id="newValue" type="number" min="0" step="0.01" value="${t.points}"><p class="small">Будет записана корректировка в историю на этом месте сезона. Последующие матчи пересчитаются автоматически.</p>`,()=>{const target=Number(document.getElementById('newValue').value);if(!Number.isFinite(target)||target<0){toast('Некорректное значение');return}recalc();league().events.push({id:uid(),type:'adjust',teamId:t.id,from:t.points,target,date:new Date().toISOString()});persist();render();toast('Текущий индекс изменён')});return}
+ if(startId){const t=teams().find(x=>x.id===startId);showEdit('Изменить стартовый индекс',`<p class="muted">Команда: ${esc(t.name)}</p><label>Новый стартовый индекс</label><input id="newValue" type="number" min="0" step="0.01" value="${t.startPoints}"><p class="small">Изменение пересчитает всю историю этой лиги от нового стартового значения.</p>`,()=>{const v=Number(document.getElementById('newValue').value);if(!Number.isFinite(v)||v<0){toast('Некорректное значение');return}t.startPoints=v;persist();render();toast('Стартовый индекс изменён')});return}
+ if(deleteId){const t=teams().find(x=>x.id===deleteId);ask('Удалить команду?',`«${t.name}» исчезнет из таблицы и списков для новых матчей. Старые события сохранятся в истории.`,()=>{t.deleted=true;persist();render();toast('Команда удалена из таблицы')})}
+};
+document.getElementById('resetLeague').onclick=()=>ask('Сбросить рейтинг?','История матчей и корректировок этой лиги будет очищена. Команды вернутся к своим стартовым индексам.',()=>{league().events=[];recalc();persist();render();toast('Рейтинг сброшен')});
+document.getElementById('deleteLeague').onclick=()=>{if(db.leagues.length===1){toast('Нельзя удалить последнюю лигу');return}ask('Удалить лигу?','Все команды и история этой лиги будут удалены.',()=>{db.leagues=db.leagues.filter(l=>l.id!==current);current=db.leagues[0].id;persist();render();toast('Лига удалена')})};
+document.getElementById('editCancel').onclick=()=>document.getElementById('editDialog').close();
+document.getElementById('editSave').onclick=()=>{document.getElementById('editDialog').close();if(editPending)editPending();editPending=null};
+document.getElementById('cancelDialog').onclick=()=>document.getElementById('confirmDialog').close();
+document.getElementById('confirmAction').onclick=()=>{document.getElementById('confirmDialog').close();if(pending)pending();pending=null};
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+render();
+</script>
+</body></html>
