@@ -51,7 +51,7 @@ canvas{width:100%;height:190px;display:block;background:var(--panel2);border-rad
 </style>
 </head>
 <body>
-<header><h1>Индекс силы</h1><small>Личный рейтинг хоккейных команд · версия 5.0</small></header>
+<header><h1>Индекс силы</h1><small>Личный рейтинг хоккейных команд · версия 5.1</small></header>
 <main>
  <div class="row between"><div class="grow"><label for="leagueSelect">Текущая лига</label><select id="leagueSelect"></select></div><button id="addLeagueBtn" style="margin-top:24px">＋ Лига</button></div>
  <nav>
@@ -104,17 +104,18 @@ canvas{width:100%;height:190px;display:block;background:var(--panel2);border-rad
  </section>
  <section id="forecast" class="view" hidden>
   <div class="card"><h2>Эффективность прогноза</h2><p class="small">Для новых матчей сохраняются предматчевые коэффициент и итоговая вероятность. Она учитывает общую калибровку и фактическое отклонение результатов каждой команды от прогнозов. Для старых матчей можно восстановить прогноз по рейтингу и статистике, которые были до каждого матча. Такие значения будут помечены как восстановленные и могут отличаться от коэффициентов, которые отображались тогда.</p><div class="actions"><button class="primary" id="restoreOldForecasts">Восстановить прогнозы старых матчей</button></div><div id="restoreForecastStatus" class="small" style="margin-top:8px"></div><div id="forecastSummary"></div></div>
-  <div class="card"><h2>Командная калибровка</h2><p class="small">Историческое воспроизведение: средняя вероятность до матчей сравнивается с фактическим процентом побед.</p><div id="forecastTeams"></div></div>
+  <div class="card"><h2>Эффективность команд</h2><p class="small">Команды сравниваются отдельно в матчах, где они были фаворитами и андердогами. «Средний прогноз» — ожидаемая вероятность победы команды; «Факт» — реальный процент её побед. Точность показывает, насколько часто оправдывался сам прогноз.</p><div id="forecastTeams"></div></div>
  </section>
  <section id="archive" class="view" hidden>
   <div class="card"><h2>Архив сезонов</h2><p class="small">Сохранить текущий сезон в архив и начать новый, не удаляя команды.</p><label>Название сезона</label><input id="seasonName" placeholder="Например, Сезон 2026/27"><div class="actions"><button class="primary" id="archiveSeason">Завершить и архивировать сезон</button></div></div>
   <div class="card"><h2>Сохранённые сезоны</h2><div id="archives"></div></div>
  </section>
  <section id="settings" class="view" hidden>
+  <div class="card"><h2>Объём данных</h2><p class="small">Оценка размера данных, хранящихся в браузере. Лимит localStorage зависит от браузера и устройства; это ориентир, а не точное значение свободного места.</p><div id="storageUsage" class="small">Расчёт объёма…</div></div>
   <div class="card"><h2>Резервная копия</h2><p class="small">Экспорт сохранит все лиги, команды, историю и архивы в JSON-файл. Импорт восстановит данные из такого файла.</p><div class="actions"><button class="primary" id="exportBtn">Скачать копию</button><button id="importBtn">Восстановить из файла</button><input id="importFile" type="file" accept="application/json,.json" hidden></div></div>
   <div class="card"><h2>Импорт календаря сезона</h2><p class="small">Загрузите специальный JSON-файл расписания. Будет создана отдельная лига с командами и всеми матчами календаря. Существующие лиги и данные не изменяются.</p><div class="actions"><button class="primary" id="scheduleImportBtn">Загрузить календарь</button><input id="scheduleImportFile" type="file" accept="application/json,.json" hidden></div><div class="small" id="scheduleImportInfo" style="margin-top:8px">Матчи добавляются как запланированные. Первая команда в записи — хозяева, вторая — гости.</div></div>
   <div class="card"><h2>Управление лигой</h2><p class="small">Сброс очистит историю текущей лиги и вернёт команды к стартовым 1000 баллам.</p><div class="actions"><button class="danger" id="resetLeague">Сбросить текущий сезон</button><button class="ghost" id="deleteLeague">Удалить лигу</button></div></div>
-  <div class="card"><h2>О приложении</h2><p class="small">Данные хранятся локально в браузере этого устройства. Резервную копию рекомендуется периодически скачивать и хранить отдельно. Для матчей, сыгранных до версии 4.1, домашняя/гостевая площадка не восстанавливается, если она не была сохранена в записи матча.</p><span class="pill">Индекс силы 5.0</span></div>
+  <div class="card"><h2>О приложении</h2><p class="small">Данные хранятся локально в браузере этого устройства. Резервную копию рекомендуется периодически скачивать и хранить отдельно. Для матчей, сыгранных до версии 4.1, домашняя/гостевая площадка не восстанавливается, если она не была сохранена в записи матча.</p><span class="pill">Индекс силы 5.1</span></div>
  </section>
 </main>
 <dialog id="confirmDialog"><h2 id="dialogTitle">Подтвердите действие</h2><p id="dialogText" class="muted"></p><div class="dialog-actions"><button class="ghost" id="cancelDialog">Отмена</button><button class="danger" id="confirmAction">Подтвердить</button></div></dialog>
@@ -126,7 +127,18 @@ const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
 let db=load(),current=db.leagues[0]?.id||null,pending=null,editingTeam=null;
 const calibrationCache=new WeakMap(),calibrationEvaluationCache=new WeakMap();
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Array.isArray(x.leagues)){x.leagues.forEach(l=>{l.archives ||= [];l.teams ||= [];l.matches ||= [];l.fixtures ||= [];l.teams.forEach(t=>{t.startPoints=Number.isFinite(t.startPoints)?t.startPoints:1000;t.startHomePoints=Number.isFinite(t.startHomePoints)?t.startHomePoints:1000;t.startAwayPoints=Number.isFinite(t.startAwayPoints)?t.startAwayPoints:1000;t.notes ||= ''})});return x}}catch(e){}return {leagues:[{id:uid(),name:'Моя лига',teams:[],matches:[],archives:[]}]}}
-function persist(){localStorage.setItem(KEY,JSON.stringify(db))}
+function persist(){
+ try{const json=JSON.stringify(db);localStorage.setItem(KEY,json);updateStorageUsage(json);return true}
+ catch(e){toast('Не удалось сохранить данные: возможно, заполнено хранилище браузера. Скачай резервную копию.');updateStorageUsage();return false}
+}
+function updateStorageUsage(json){
+ const el=document.getElementById('storageUsage');if(!el)return;
+ let bytes=0;try{bytes=json?json.length*2:(localStorage.getItem(KEY)||'').length*2}catch(e){}
+ const mb=(bytes/1048576).toFixed(2).replace('.',',');
+ const status=bytes>=4*1048576?' · Высокая загрузка — срочно сделай резервную копию':bytes>=3*1048576?' · Данных уже много — рекомендуется резервная копия':' · Запас пока выглядит достаточным';
+ el.textContent=`Примерный размер: ${mb} МБ (${bytes.toLocaleString('ru-RU')} байт)${status}`;
+ el.style.color=bytes>=4*1048576?'var(--red)':bytes>=3*1048576?'var(--gold)':'var(--muted)';
+}
 function league(){return db.leagues.find(x=>x.id===current)}
 function teams(){return league()?.teams||[]}
 function activeTeams(){return teams().filter(t=>!t.deleted)}
@@ -181,7 +193,7 @@ function render(){
  if(activeTeams().length>1&&hs.value===as.value)as.value=activeTeams().find(t=>t.id!==hs.value)?.id||as.value;
  const winSel=document.getElementById('winner'),oldWinner=winSel.value;winSel.innerHTML=[hs.value,as.value].filter(Boolean).map(id=>{const t=teams().find(x=>x.id===id);return `<option value="${id}">${esc(t?.name||'Команда')} · ${id===hs.value?'дома':'в гостях'}</option>`}).join('');winSel.value=[hs.value,as.value].includes(oldWinner)?oldWinner:hs.value;
  const csel=document.getElementById('calendarTeam'),cold=csel.value;csel.innerHTML='<option value="all">Все команды</option>'+opts;if(cold==='all'||activeTeams().some(t=>t.id===cold))csel.value=cold;else csel.value='all';
- renderPreview();renderHistory();renderRecent();renderTeams();renderCalendar();renderChart();renderMovers();renderLeagueStats();renderStability();renderForecastAnalytics();renderArchives();persist();
+ renderPreview();renderHistory();renderRecent();renderTeams();renderCalendar();renderChart();renderMovers();renderLeagueStats();renderStability();renderForecastAnalytics();renderArchives();persist();updateStorageUsage();
 }
 function localDateKey(v){const d=new Date(v);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 function dateInputToday(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
@@ -266,7 +278,7 @@ function calibratedProbabilityCore(rawHomeProbability,homeId,awayId,l=league(),a
  const raw=Math.max(.1,Math.min(.9,Number(rawHomeProbability)||.5));
  const history=historyOverride||forecastHistory(l,asOfDate);
  // Cold start: no calibration before 30 completed, chronological forecasts.
- // From 30 matches onward only the league-wide signal may be used.
+ // Global calibration is considered after 30 matches; team residuals are role-specific and require 8 prior examples.
  if(history.length<30)return raw;
  // Smooth global calibration: nearby historical probabilities are blended with the raw estimate.
  let weightedActual=0,weightTotal=0;
@@ -280,21 +292,25 @@ function calibratedProbabilityCore(rawHomeProbability,homeId,awayId,l=league(),a
  const globalWeight=weightTotal/(weightTotal+18);
  let calibrated=raw+(empirical-raw)*globalWeight;
  // Team-specific residuals: how much each side over/under-performs its own predicted win probability.
- const residualFor=id=>{
+ const residualFor=(id,role)=>{
   let residual=0,n=0;
   for(const m of history){
    const h=m.homeTeamId||m.teamA,a=m.awayTeamId||m.teamB;
    if(id!==h&&id!==a)continue;
    const hp=Math.max(.1,Math.min(.9,Number(m.forecast.rawHomeWinProbability??m.forecast.homeWinProbability)));
    const teamP=id===h?hp:1-hp;
+   const teamRole=teamP>.5?'favorite':teamP<.5?'underdog':'neutral';
+   if(teamRole!==role)continue;
    const won=m.winner===id?1:0;
    residual+=won-teamP;n++;
   }
   return {value:n?residual/n:0,n};
  };
- const hr=residualFor(homeId),ar=residualFor(awayId);
- // Team effects are disabled until that team has at least 8 prior forecasts.
- // Their influence then grows gradually, preventing small-sample overreaction.
+ // A team's adjustment is learned separately for favorite and underdog situations.
+ const homeRole=raw>.5?'favorite':raw<.5?'underdog':'neutral';
+ const awayRaw=1-raw,awayRole=awayRaw>.5?'favorite':awayRaw<.5?'underdog':'neutral';
+ const hr=homeRole==='neutral'?{value:0,n:0}:residualFor(homeId,homeRole);
+ const ar=awayRole==='neutral'?{value:0,n:0}:residualFor(awayId,awayRole);
  const hAdj=hr.n>=8?hr.value*hr.n/(hr.n+20):0;
  const aAdj=ar.n>=8?ar.value*ar.n/(ar.n+20):0;
  const teamAdjustment=Math.max(-.04,Math.min(.04,(hAdj-aAdj)*.30));
@@ -359,39 +375,39 @@ function restoreHistoricalForecasts(l=league()){
 function renderForecastAnalytics(){
  const l=league(),el=document.getElementById('forecastSummary'),teamEl=document.getElementById('forecastTeams');
  const sample=sortedMatches(l).filter(m=>m.forecast&&Number.isFinite(m.forecast.homeWinProbability));
- if(!sample.length){el.innerHTML='<div class="empty">Пока нет проверенных прогнозов. Если сыгранных матчей нет, используется исходная формула коэффициентов: при равных стартовых рейтингах это 5 : 5 и 50% : 50%. Калибровка выключена до накопления истории.</div>';teamEl.innerHTML='<div class="empty">Командная поправка появится только после минимум 8 предыдущих прогнозов на команду.</div>';return}
- let correct=0,upsets=0,absError=0,brier=0,confidence=0;
- const perTeam=new Map(l.teams.map(t=>[t.id,{name:t.name,games:0,expected:0,wins:0}]));
- for(const m of sample){const p=Math.max(0,Math.min(1,m.forecast.homeWinProbability)),actual=m.winner===(m.homeTeamId||m.teamA)?1:0,pickHome=p>=.5,hit=(pickHome&&actual===1)||(!pickHome&&actual===0);if(hit)correct++;else upsets++;absError+=Math.abs(p-actual);brier+=(p-actual)**2;confidence+=Math.max(p,1-p);
+ if(!sample.length){el.innerHTML='<div class="empty">Пока нет проверенных прогнозов. Если сыгранных матчей нет, используется исходная формула коэффициентов: при равных стартовых рейтингах это 5 : 5 и 50% : 50%. Калибровка выключена до накопления истории.</div>';teamEl.innerHTML='<div class="empty">Командная статистика появится после накопления прогнозов. Поправка для команды требует минимум 8 предыдущих матчей в роли фаворита или андердога.</div>';return}
+ let correct=0,upsets=0,neutral=0,decided=0,absError=0,brier=0,confidence=0;
+ for(const m of sample){
+  const p=Math.max(0,Math.min(1,m.forecast.homeWinProbability)),actual=m.winner===(m.homeTeamId||m.teamA)?1:0;
+  if(Math.abs(p-.5)<1e-9)neutral++;
+  else{decided++;const hit=(p>.5&&actual===1)||(p<.5&&actual===0);if(hit)correct++;else upsets++}
+  absError+=Math.abs(p-actual);brier+=(p-actual)**2;confidence+=Math.max(p,1-p);
  }
- const teamHistory=buildReconstructedForecastHistory(l);
- for(const m of teamHistory){const h=m.homeTeamId||m.teamA,a=m.awayTeamId||m.teamB,p=m.forecast.rawHomeWinProbability,actual=m.winner===h?1:0;for(const [id,prob,won] of [[h,p,actual===1],[a,1-p,actual===0]]){const x=perTeam.get(id);if(!x)continue;x.games++;x.expected+=prob;if(won)x.wins++}}
- const pct=Math.round(correct/sample.length*100),mae=absError/sample.length,brierScore=brier/sample.length;
- el.innerHTML=`<div class="stats"><div class="stat"><b>${sample.length}</b><span>Прогнозов проверено</span></div><div class="stat"><b>${pct}%</b><span>Угадано победителей</span></div><div class="stat"><b>${upsets}</b><span>Неожиданных результатов</span></div><div class="stat"><b>${(mae*100).toFixed(1).replace('.',',')}%</b><span>Средняя ошибка вероятности</span></div><div class="stat"><b>${brierScore.toFixed(3)}</b><span>Brier Score · меньше лучше</span></div><div class="stat"><b>${(confidence/sample.length*100).toFixed(1).replace('.',',')}%</b><span>Средняя уверенность фаворита</span></div></div><p class="small" style="margin-top:10px">Brier Score = среднее (вероятность победы хозяев − фактический исход)²; 0,250 соответствует постоянному прогнозу 50/50. Для обучения калибровки прошлые матчи воспроизводятся по хронологии: прогноз строится только по результатам, которые были известны до матча. В выборке могут быть восстановленные прогнозы — они рассчитаны задним числом по доступным данным до матча. Холодный старт: до 30 матчей калибровка выключена; затем проверяется общая калибровка. Командная поправка включается для команды только после 8 её предыдущих прогнозов. Для надёжной оценки желательно 100 и больше матчей.</p>`;
- const bands=[
-  {label:'50–60%',min:.5,max:.6},
-  {label:'60–70%',min:.6,max:.7},
-  {label:'70–80%',min:.7,max:.8},
-  {label:'80–90%',min:.8,max:.9},
-  {label:'90–100%',min:.9,max:1.000001}
- ];
- const bandRows=bands.map(b=>{const xs=sample.filter(m=>{const p=Math.max(0,Math.min(1,m.forecast.homeWinProbability)),c=Math.max(p,1-p);return c>=b.min&&c<b.max});const hits=xs.filter(m=>{const p=Math.max(0,Math.min(1,m.forecast.homeWinProbability)),actual=m.winner===(m.homeTeamId||m.teamA)?1:0;return (p>=.5&&actual===1)||(p<.5&&actual===0)}).length;return `<tr><td>${b.label}</td><td>${xs.length}</td><td>${xs.length?Math.round(hits/xs.length*100)+'%':'—'}</td><td>${xs.length?Math.round(xs.reduce((sum,m)=>sum+Math.max(m.forecast.homeWinProbability,1-m.forecast.homeWinProbability),0)/xs.length*100)+'%':'—'}</td></tr>`}).join('');
+ const pct=decided?Math.round(correct/decided*100):null,mae=absError/sample.length,brierScore=brier/sample.length;
+ el.innerHTML=`<div class="stats"><div class="stat"><b>${sample.length}</b><span>Прогнозов проверено</span></div><div class="stat"><b>${pct==null?'—':pct+'%'}</b><span>Точность среди направленных прогнозов</span></div><div class="stat"><b>${neutral}</b><span>Нейтральных прогнозов 50/50</span></div><div class="stat"><b>${upsets}</b><span>Ошибочных направленных прогнозов</span></div><div class="stat"><b>${(mae*100).toFixed(1).replace('.',',')}%</b><span>Средняя ошибка вероятности</span></div><div class="stat"><b>${brierScore.toFixed(3)}</b><span>Brier Score · меньше лучше</span></div><div class="stat"><b>${(confidence/sample.length*100).toFixed(1).replace('.',',')}%</b><span>Средняя уверенность фаворита</span></div></div><p class="small" style="margin-top:10px">Ровно 50/50 считается нейтральным прогнозом: он не входит в точность и число ошибок, но учитывается в средней ошибке и Brier Score. Brier Score = среднее (вероятность победы хозяев − фактический исход)²; 0,250 соответствует постоянному прогнозу 50/50. Калибровка обучается по хронологии и не использует будущие результаты. До 30 матчей она выключена; общая калибровка может включиться после 20 проверочных матчей и только при улучшении Brier. Индивидуальная поправка требует минимум 8 предыдущих прогнозов команды в соответствующей роли (фаворит/андердог). Для надёжной оценки желательно 100 и больше матчей.</p>`;
+ const bands=[{label:'50–60%',min:.5,max:.6},{label:'60–70%',min:.6,max:.7},{label:'70–80%',min:.7,max:.8},{label:'80–90%',min:.8,max:.9},{label:'90–100%',min:.9,max:1.000001}];
+ const bandRows=bands.map(b=>{const xs=sample.filter(m=>{const p=Math.max(0,Math.min(1,m.forecast.homeWinProbability)),c=Math.max(p,1-p);return c>=b.min&&c<b.max});const decidedXs=xs.filter(m=>Math.abs(m.forecast.homeWinProbability-.5)>=1e-9);const hits=decidedXs.filter(m=>{const p=m.forecast.homeWinProbability,actual=m.winner===(m.homeTeamId||m.teamA)?1:0;return (p>.5&&actual===1)||(p<.5&&actual===0)}).length;return `<tr><td>${b.label}</td><td>${xs.length}</td><td>${decidedXs.length?Math.round(hits/decidedXs.length*100)+'%':'—'}</td><td>${xs.length?Math.round(xs.reduce((sum,m)=>sum+Math.max(m.forecast.homeWinProbability,1-m.forecast.homeWinProbability),0)/xs.length*100)+'%':'—'}</td></tr>`}).join('');
  const sources=[{label:'Сохранённые',items:sample.filter(m=>!m.forecast.reconstructed)},{label:'Восстановленные',items:sample.filter(m=>m.forecast.reconstructed)}];
- const sourceRows=sources.map(x=>{const n=x.items.length,h=x.items.filter(m=>{const p=m.forecast.homeWinProbability,a=m.winner===(m.homeTeamId||m.teamA)?1:0;return (p>=.5&&a===1)||(p<.5&&a===0)}).length;return `<tr><td>${x.label}</td><td>${n}</td><td>${n?Math.round(h/n*100)+'%':'—'}</td></tr>`}).join('');
+ const sourceRows=sources.map(x=>{const decidedItems=x.items.filter(m=>Math.abs(m.forecast.homeWinProbability-.5)>=1e-9),h=decidedItems.filter(m=>{const p=m.forecast.homeWinProbability,a=m.winner===(m.homeTeamId||m.teamA)?1:0;return (p>.5&&a===1)||(p<.5&&a===0)}).length;return `<tr><td>${x.label}</td><td>${x.items.length}</td><td>${decidedItems.length?Math.round(h/decidedItems.length*100)+'%':'—'}</td></tr>`}).join('');
  el.innerHTML+=`<div id="calibrationBacktest" class="card" style="margin-top:12px;padding:10px"></div><h3 style="font-size:15px;margin:16px 0 7px">Точность по уверенности фаворита</h3><table><thead><tr><th>Уверенность</th><th>Матчей</th><th>Точность</th><th>Средняя уверенность</th></tr></thead><tbody>${bandRows}</tbody></table><h3 style="font-size:15px;margin:16px 0 7px">По типу прогноза</h3><table><thead><tr><th>Тип</th><th>Матчей</th><th>Точность</th></tr></thead><tbody>${sourceRows}</tbody></table>`;
+ // Team effectiveness uses the saved final probability when available; reconstructed matches use their reconstructed probability.
+ const teamStats=new Map(l.teams.map(t=>[t.id,{name:t.name,fav:{games:0,wins:0,expected:0},dog:{games:0,wins:0,expected:0},neutral:0}]));
+ for(const m of sample){const h=m.homeTeamId||m.teamA,a=m.awayTeamId||m.teamB,p=Math.max(0,Math.min(1,m.forecast.homeWinProbability));for(const [id,prob,won] of [[h,p,m.winner===h],[a,1-p,m.winner===a]]){const x=teamStats.get(id);if(!x)continue;if(Math.abs(prob-.5)<1e-9){x.neutral++;continue}const group=prob>.5?x.fav:x.dog;group.games++;group.expected+=prob;if(won)group.wins++}}
+ const renderTeamRows=role=>[...teamStats.values()].filter(x=>x[role].games).sort((a,b)=>(b[role].wins/b[role].games)-(a[role].wins/a[role].games)).map(x=>{const z=x[role],actual=z.wins/z.games,expected=z.expected/z.games,accuracy=role==='fav'?actual:1-actual,diff=(actual-expected)*100;return `<tr><td>${esc(x.name)}</td><td>${z.games}</td><td>${Math.round(expected*100)}%</td><td>${Math.round(actual*100)}%</td><td>${diff>0?'+':''}${diff.toFixed(1).replace('.',',')} п.п.</td><td>${Math.round(accuracy*100)}%</td></tr>`}).join('');
+ const favRows=renderTeamRows('fav'),dogRows=renderTeamRows('dog');
+ teamEl.innerHTML=`<h3 style="font-size:14px;margin:10px 0 6px">Когда команда фаворит</h3><div class="small">Точность = доля матчей, в которых фаворит действительно победил.</div><table><thead><tr><th>Команда</th><th>Матчей</th><th>Ср. прогноз</th><th>Факт побед</th><th>Отклонение</th><th>Точность</th></tr></thead><tbody>${favRows||'<tr><td colspan="6">Пока нет данных</td></tr>'}</tbody></table><h3 style="font-size:14px;margin:16px 0 6px">Когда команда андердог</h3><div class="small">Точность = доля матчей, в которых андердог проиграл, то есть прогноз на фаворита сбылся.</div><table><thead><tr><th>Команда</th><th>Матчей</th><th>Ср. шанс победы</th><th>Факт побед</th><th>Отклонение</th><th>Точность</th></tr></thead><tbody>${dogRows||'<tr><td colspan="6">Пока нет данных</td></tr>'}</tbody></table><p class="small">Матчи 50/50 вынесены за скобки и не относятся ни к фаворитам, ни к андердогам. Положительное отклонение означает, что команда выигрывала чаще ожидаемого; отрицательное — реже.</p>`;
  // Walk-forward backtest on reconstructed forecasts: each test prediction sees only earlier results.
  const evaluation=evaluateCalibration(l),backtestEl=document.getElementById('calibrationBacktest');
  const calibrationHistory=buildReconstructedForecastHistory(l),historyCount=calibrationHistory.length;
- const teamForecastCount=id=>calibrationHistory.filter(m=>(m.homeTeamId||m.teamA)===id||(m.awayTeamId||m.teamB)===id).length;
- const readyTeams=activeTeams().filter(t=>teamForecastCount(t.id)>=8).length;
+ const teamRoleCounts=id=>{let fav=0,dog=0;for(const m of calibrationHistory){const h=m.homeTeamId||m.teamA,a=m.awayTeamId||m.teamB,p=m.forecast.rawHomeWinProbability;if(id===h){if(p>.5)fav++;else if(p<.5)dog++}else if(id===a){if(1-p>.5)fav++;else if(1-p<.5)dog++}}return {fav,dog}};
+ const readyTeams=activeTeams().filter(t=>{const c=teamRoleCounts(t.id);return c.fav>=8||c.dog>=8}).length;
  let readiness='';
  if(historyCount<30)readiness=`Калибровка выключена: ${historyCount}/30 матчей. Пока используется исходная вероятность.`;
  else if(historyCount<50)readiness=`Накопление данных: ${historyCount} матчей. Общая калибровка пока не включена — нужно минимум 20 проверочных матчей.`;
  else if(!evaluation.improved)readiness=`Общая калибровка не прошла проверку и не применяется. Командная калибровка также не применяется.`;
- else readiness=`Общая калибровка активна. Командная поправка доступна только командам минимум с 8 предыдущими прогнозами (${readyTeams} команд сейчас соответствуют условию).`;
+ else readiness=`Общая калибровка активна. Командная поправка доступна, когда у команды есть минимум 8 предыдущих прогнозов в той же роли (фаворит/андердог). Сейчас условию хотя бы в одной роли соответствуют ${readyTeams} команд.`;
  if(backtestEl)backtestEl.innerHTML=`<div class="small"><b>Готовность калибровки</b><br>${readiness}</div>`+(evaluation.tested?`<div class="small" style="margin-top:8px">Хронологическая проверка: первые 30 матчей — обучение, следующие ${evaluation.tested} — проверка · исходный Brier <b>${evaluation.rawBrier.toFixed(3)}</b> · после калибровки <b>${evaluation.calibratedBrier.toFixed(3)}</b> · ${evaluation.improved?'калибровка улучшила результат':'оставляем исходную вероятность без корректировки'}</div>`:'<div class="small" style="margin-top:8px">Для сравнения нужно минимум 20 проверочных матчей после первых 30 обучающих.</div>');
- const rows=[...perTeam.values()].filter(x=>x.games).sort((a,b)=>((b.wins/b.games)-(b.expected/b.games))-((a.wins/a.games)-(a.expected/a.games)));
- teamEl.innerHTML=rows.length?`<table><thead><tr><th>Команда</th><th>Матчей</th><th>Ср. прогноз</th><th>Побед</th><th>Отклонение</th></tr></thead><tbody>${rows.map(x=>{const predicted=x.expected/x.games,actual=x.wins/x.games,diff=(actual-predicted)*100;return `<tr><td>${esc(x.name)}</td><td>${x.games}</td><td>${Math.round(predicted*100)}%</td><td>${Math.round(actual*100)}%</td><td>${diff>0?'+':''}${diff.toFixed(1).replace('.',',')} п.п.</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">Нет данных по командам</div>'; 
+
 }
 function renderHistory(){const el=document.getElementById('matches'),l=league(),ms=sortedMatches(l).reverse();if(!ms.length){el.innerHTML='<div class="empty">Матчей пока нет</div>';return}el.innerHTML=ms.map(m=>{const w=l.teams.find(t=>t.id===m.winner),los=l.teams.find(t=>t.id===m.loser);const home=l.teams.find(t=>t.id===(m.homeTeamId||m.teamA)),away=l.teams.find(t=>t.id===(m.awayTeamId||m.teamB));return `<div class="match"><div class="row between"><div class="grow"><div class="row">${teamLogo(w)}<strong>${esc(w?.name||'Удалённая команда')} победила ${esc(los?.name||'Удалённая команда')}</strong></div><span class="small">${home&&away?`${esc(home.name)} (д) — ${esc(away.name)} (г) · `:''}${m.outcome==='ot'?'Овертайм':'Основное время'} · ${matchDateLabel(m.date)}</span></div><button class="danger" data-undo="${m.id}">Отменить</button></div></div>`}).join('')}
 function renderRecent(){const el=document.getElementById('recentMatches'),ms=sortedMatches().reverse().slice(0,4);el.innerHTML=ms.length?ms.map(m=>{const w=teams().find(t=>t.id===m.winner),l=teams().find(t=>t.id===m.loser);return `<div class="match"><div class="row">${teamLogo(w)}<strong>${esc(w?.name||'Команда')}</strong><span class="muted">—</span>${teamLogo(l)}<strong>${esc(l?.name||'Команда')}</strong></div><span class="small">${matchDateLabel(m.date)} · ${m.outcome==='ot'?'ОТ':'Основное время'}</span></div>`}).join(''):'<div class="empty">Здесь появятся последние матчи</div>'}
@@ -450,7 +466,7 @@ document.getElementById('chartTeam').onchange=drawChart;document.getElementById(
 document.getElementById('archiveSeason').onclick=()=>{const l=league();if(!l.matches.length&&!(l.fixtures||[]).length){toast('В этом сезоне ещё нет матчей');return}const name=document.getElementById('seasonName').value.trim()||('Сезон от '+new Date().toLocaleDateString('ru-RU'));ask('Архивировать сезон?',`Сохранить «${name}» и очистить матчи текущего сезона? Команды останутся в лиге.`,()=>{recalc(l);l.archives.push({id:uid(),name,archivedAt:new Date().toISOString(),teams:JSON.parse(JSON.stringify(l.teams)),matches:JSON.parse(JSON.stringify(l.matches)),fixtures:JSON.parse(JSON.stringify(l.fixtures||[]))});l.matches=[];l.fixtures=[];l.teams.forEach(t=>{t.startPoints=1000;t.startHomePoints=1000;t.startAwayPoints=1000;t.points=1000;t.homePoints=1000;t.awayPoints=1000});document.getElementById('seasonName').value='';persist();render();toast('Сезон сохранён в архив')})};
 document.getElementById('archives').onclick=e=>{const id=e.target.dataset.viewArchive;if(!id)return;const a=league().archives.find(x=>x.id===id);if(a)alert(`${a.name}\n\n${a.teams.slice().sort((x,y)=>y.points-x.points).map((t,i)=>`${i+1}. ${t.name} — ${fmt(t.points)}`).join('\n')}`)};
 document.getElementById('restoreOldForecasts').onclick=()=>{const result=restoreHistoricalForecasts();toast(result.restored?`Восстановлено прогнозов: ${result.restored}`:'Новых старых прогнозов для восстановления нет')};
-document.getElementById('exportBtn').onclick=()=>{persist();const blob=new Blob([JSON.stringify({app:'Индекс силы',version:5.0,exportedAt:new Date().toISOString(),db},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='indeks-sily-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(url);toast('Резервная копия подготовлена')};
+document.getElementById('exportBtn').onclick=()=>{persist();const blob=new Blob([JSON.stringify({app:'Индекс силы',version:5.1,exportedAt:new Date().toISOString(),db},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='indeks-sily-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(url);toast('Резервная копия подготовлена')};
 document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();
 document.getElementById('scheduleImportBtn').onclick=()=>document.getElementById('scheduleImportFile').click();
 document.getElementById('scheduleImportFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(data.format!=='indeks-sily-schedule-v1'||!data.leagueName||!Array.isArray(data.teams)||!Array.isArray(data.games))throw Error('Неверный формат');const names=data.teams.map(x=>typeof x==='string'?x:x.name);if(names.length<2||names.some(x=>!x)||new Set(names.map(x=>x.toLowerCase())).size!==names.length)throw Error('Некорректный список команд');const ids=new Map(names.map(name=>[name,uid()]));const seen=new Set();for(const g of data.games){if(!/^\d{4}-\d{2}-\d{2}$/.test(g.date)||!ids.has(g.home)||!ids.has(g.away)||g.home===g.away)throw Error('Ошибка даты или команд в матче');const key=g.date+'|'+[g.home,g.away].sort().join('|');if(seen.has(key))throw Error('Повтор матча: '+key);seen.add(key)}const l={id:uid(),name:data.leagueName,teams:names.map(name=>({id:ids.get(name),name,points:1000,startPoints:1000,homePoints:1000,awayPoints:1000,startHomePoints:1000,startAwayPoints:1000,deleted:false,notes:''})),matches:[],fixtures:[],archives:[]};for(const g of data.games){const home=l.teams.find(t=>t.name===g.home),away=l.teams.find(t=>t.name===g.away),fc=makeForecast(home,away,l,dateOnlyIso(g.date));l.fixtures.push({id:uid(),teamA:home.id,teamB:away.id,date:dateOnlyIso(g.date),forecast:fc})}ask('Импортировать календарь?',`Будет создана новая лига «${l.name}»: ${l.teams.length} команд и ${l.fixtures.length} запланированных матчей. Существующие данные останутся без изменений.`,()=>{db.leagues.push(l);current=l.id;persist();render();document.getElementById('scheduleImportInfo').textContent=`Импортировано: ${l.teams.length} команд, ${l.fixtures.length} матчей`;toast('Календарь импортирован')})}catch(err){toast('Ошибка файла календаря: '+(err.message||'неверный формат'))}e.target.value=''};
