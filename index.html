@@ -51,7 +51,8 @@ canvas{width:100%;height:190px;display:block;background:var(--panel2);border-rad
 </style>
 </head>
 <body>
-<header><h1>Индекс силы</h1><small>Личный рейтинг хоккейных команд · версия 5.1</small></header>
+<div id="bootOverlay" style="position:fixed;inset:0;z-index:9999;background:#101923;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px"><div><h2>Подготовка хранилища…</h2><p>Проверяем и переносим данные. Не закрывай приложение.</p></div></div>
+<header><h1>Индекс силы</h1><small>Личный рейтинг хоккейных команд · версия 5.2</small></header>
 <main>
  <div class="row between"><div class="grow"><label for="leagueSelect">Текущая лига</label><select id="leagueSelect"></select></div><button id="addLeagueBtn" style="margin-top:24px">＋ Лига</button></div>
  <nav>
@@ -111,11 +112,11 @@ canvas{width:100%;height:190px;display:block;background:var(--panel2);border-rad
   <div class="card"><h2>Сохранённые сезоны</h2><div id="archives"></div></div>
  </section>
  <section id="settings" class="view" hidden>
-  <div class="card"><h2>Объём данных</h2><p class="small">Оценка размера данных, хранящихся в браузере. Лимит localStorage зависит от браузера и устройства; это ориентир, а не точное значение свободного места.</p><div id="storageUsage" class="small">Расчёт объёма…</div></div>
+  <div class="card"><h2>Объём данных</h2><p class="small">Оценка размера базы IndexedDB. Доступный объём зависит от браузера и свободного места на устройстве.</p><div id="storageUsage" class="small">Расчёт объёма…</div></div>
   <div class="card"><h2>Резервная копия</h2><p class="small">Экспорт сохранит все лиги, команды, историю и архивы в JSON-файл. Импорт восстановит данные из такого файла.</p><div class="actions"><button class="primary" id="exportBtn">Скачать копию</button><button id="importBtn">Восстановить из файла</button><input id="importFile" type="file" accept="application/json,.json" hidden></div></div>
   <div class="card"><h2>Импорт календаря сезона</h2><p class="small">Загрузите специальный JSON-файл расписания. Будет создана отдельная лига с командами и всеми матчами календаря. Существующие лиги и данные не изменяются.</p><div class="actions"><button class="primary" id="scheduleImportBtn">Загрузить календарь</button><input id="scheduleImportFile" type="file" accept="application/json,.json" hidden></div><div class="small" id="scheduleImportInfo" style="margin-top:8px">Матчи добавляются как запланированные. Первая команда в записи — хозяева, вторая — гости.</div></div>
   <div class="card"><h2>Управление лигой</h2><p class="small">Сброс очистит историю текущей лиги и вернёт команды к стартовым 1000 баллам.</p><div class="actions"><button class="danger" id="resetLeague">Сбросить текущий сезон</button><button class="ghost" id="deleteLeague">Удалить лигу</button></div></div>
-  <div class="card"><h2>О приложении</h2><p class="small">Данные хранятся локально в браузере этого устройства. Резервную копию рекомендуется периодически скачивать и хранить отдельно. Для матчей, сыгранных до версии 4.1, домашняя/гостевая площадка не восстанавливается, если она не была сохранена в записи матча.</p><span class="pill">Индекс силы 5.1</span></div>
+  <div class="card"><h2>О приложении</h2><p class="small">Данные хранятся локально в IndexedDB браузера этого устройства. Резервную копию рекомендуется периодически скачивать и хранить отдельно. Для матчей, сыгранных до версии 4.1, домашняя/гостевая площадка не восстанавливается, если она не была сохранена в записи матча.</p><span class="pill">Индекс силы 5.2</span></div>
  </section>
 </main>
 <dialog id="confirmDialog"><h2 id="dialogTitle">Подтвердите действие</h2><p id="dialogText" class="muted"></p><div class="dialog-actions"><button class="ghost" id="cancelDialog">Отмена</button><button class="danger" id="confirmAction">Подтвердить</button></div></dialog>
@@ -123,21 +124,27 @@ canvas{width:100%;height:190px;display:block;background:var(--panel2);border-rad
 <div id="toast"></div>
 <script>
 const KEY='indeks-sily-v1';
+const IDB_NAME='indeks-sily-storage',IDB_VERSION=1,IDB_STORE='appState';
 const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
-let db=load(),current=db.leagues[0]?.id||null,pending=null,editingTeam=null;
+let db=load(),current=db.leagues[0]?.id||null,pending=null,editingTeam=null,idb=null,storageReady=false,writeQueue=Promise.resolve();
 const calibrationCache=new WeakMap(),calibrationEvaluationCache=new WeakMap();
-function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Array.isArray(x.leagues)){x.leagues.forEach(l=>{l.archives ||= [];l.teams ||= [];l.matches ||= [];l.fixtures ||= [];l.teams.forEach(t=>{t.startPoints=Number.isFinite(t.startPoints)?t.startPoints:1000;t.startHomePoints=Number.isFinite(t.startHomePoints)?t.startHomePoints:1000;t.startAwayPoints=Number.isFinite(t.startAwayPoints)?t.startAwayPoints:1000;t.notes ||= ''})});return x}}catch(e){}return {leagues:[{id:uid(),name:'Моя лига',teams:[],matches:[],archives:[]}]}}
+function normalizeData(x){if(!x||!Array.isArray(x.leagues))throw Error('Повреждённая структура данных');x.leagues.forEach(l=>{l.archives ||= [];l.teams ||= [];l.matches ||= [];l.fixtures ||= [];l.teams.forEach(t=>{t.startPoints=Number.isFinite(t.startPoints)?t.startPoints:1000;t.startHomePoints=Number.isFinite(t.startHomePoints)?t.startHomePoints:1000;t.startAwayPoints=Number.isFinite(t.startAwayPoints)?t.startAwayPoints:1000;t.notes ||= ''})});return x}
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Array.isArray(x.leagues))return normalizeData(x)}catch(e){}return {leagues:[{id:uid(),name:'Моя лига',teams:[],matches:[],archives:[]}]}}
+function openDatabase(){return new Promise((resolve,reject)=>{const req=indexedDB.open(IDB_NAME,IDB_VERSION);req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(IDB_STORE))d.createObjectStore(IDB_STORE)};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||Error('Не удалось открыть IndexedDB'));req.onblocked=()=>reject(Error('Хранилище занято другой вкладкой'))})}
+function idbGet(){return new Promise((resolve,reject)=>{const tx=idb.transaction(IDB_STORE,'readonly'),req=tx.objectStore(IDB_STORE).get('main');req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)})}
+function idbPut(value){return new Promise((resolve,reject)=>{const tx=idb.transaction(IDB_STORE,'readwrite');tx.objectStore(IDB_STORE).put(value,'main');tx.oncomplete=()=>resolve(true);tx.onerror=()=>reject(tx.error||Error('Ошибка записи'));tx.onabort=()=>reject(tx.error||Error('Запись отменена'))})}
+async function initializeStorage(){idb=await openDatabase();const saved=await idbGet();if(saved){db=normalizeData(saved);current=db.leagues[0]?.id||null}else{const legacy=normalizeData(db);await idbPut(legacy);const check=await idbGet();if(!check||JSON.stringify(check)!==JSON.stringify(legacy))throw Error('Проверка переноса не пройдена');db=legacy;try{localStorage.removeItem(KEY)}catch(e){}}storageReady=true;updateStorageUsage();}
 function persist(){
- try{const json=JSON.stringify(db);localStorage.setItem(KEY,json);updateStorageUsage(json);return true}
- catch(e){toast('Не удалось сохранить данные: возможно, заполнено хранилище браузера. Скачай резервную копию.');updateStorageUsage();return false}
+ if(!storageReady){toast('Хранилище ещё загружается');return false}
+ try{const snapshot=JSON.parse(JSON.stringify(db)),json=JSON.stringify(snapshot);updateStorageUsage(json);writeQueue=writeQueue.then(()=>idbPut(snapshot)).catch(e=>{console.error(e);toast('Ошибка записи в IndexedDB. Не закрывай приложение и сохрани резервную копию.')});return true}
+ catch(e){toast('Не удалось подготовить данные к сохранению');return false}
 }
 function updateStorageUsage(json){
  const el=document.getElementById('storageUsage');if(!el)return;
- let bytes=0;try{bytes=json?json.length*2:(localStorage.getItem(KEY)||'').length*2}catch(e){}
+ let bytes=0;try{bytes=json?json.length*2:JSON.stringify(db).length*2}catch(e){}
  const mb=(bytes/1048576).toFixed(2).replace('.',',');
- const status=bytes>=4*1048576?' · Высокая загрузка — срочно сделай резервную копию':bytes>=3*1048576?' · Данных уже много — рекомендуется резервная копия':' · Запас пока выглядит достаточным';
- el.textContent=`Примерный размер: ${mb} МБ (${bytes.toLocaleString('ru-RU')} байт)${status}`;
- el.style.color=bytes>=4*1048576?'var(--red)':bytes>=3*1048576?'var(--gold)':'var(--muted)';
+ el.textContent=`Примерный размер базы: ${mb} МБ (${bytes.toLocaleString('ru-RU')} байт) · IndexedDB — ограничение зависит от свободного места устройства`;
+ el.style.color='var(--muted)';
 }
 function league(){return db.leagues.find(x=>x.id===current)}
 function teams(){return league()?.teams||[]}
@@ -466,7 +473,7 @@ document.getElementById('chartTeam').onchange=drawChart;document.getElementById(
 document.getElementById('archiveSeason').onclick=()=>{const l=league();if(!l.matches.length&&!(l.fixtures||[]).length){toast('В этом сезоне ещё нет матчей');return}const name=document.getElementById('seasonName').value.trim()||('Сезон от '+new Date().toLocaleDateString('ru-RU'));ask('Архивировать сезон?',`Сохранить «${name}» и очистить матчи текущего сезона? Команды останутся в лиге.`,()=>{recalc(l);l.archives.push({id:uid(),name,archivedAt:new Date().toISOString(),teams:JSON.parse(JSON.stringify(l.teams)),matches:JSON.parse(JSON.stringify(l.matches)),fixtures:JSON.parse(JSON.stringify(l.fixtures||[]))});l.matches=[];l.fixtures=[];l.teams.forEach(t=>{t.startPoints=1000;t.startHomePoints=1000;t.startAwayPoints=1000;t.points=1000;t.homePoints=1000;t.awayPoints=1000});document.getElementById('seasonName').value='';persist();render();toast('Сезон сохранён в архив')})};
 document.getElementById('archives').onclick=e=>{const id=e.target.dataset.viewArchive;if(!id)return;const a=league().archives.find(x=>x.id===id);if(a)alert(`${a.name}\n\n${a.teams.slice().sort((x,y)=>y.points-x.points).map((t,i)=>`${i+1}. ${t.name} — ${fmt(t.points)}`).join('\n')}`)};
 document.getElementById('restoreOldForecasts').onclick=()=>{const result=restoreHistoricalForecasts();toast(result.restored?`Восстановлено прогнозов: ${result.restored}`:'Новых старых прогнозов для восстановления нет')};
-document.getElementById('exportBtn').onclick=()=>{persist();const blob=new Blob([JSON.stringify({app:'Индекс силы',version:5.1,exportedAt:new Date().toISOString(),db},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='indeks-sily-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(url);toast('Резервная копия подготовлена')};
+document.getElementById('exportBtn').onclick=async()=>{await writeQueue;const blob=new Blob([JSON.stringify({app:'Индекс силы',version:5.2,exportedAt:new Date().toISOString(),db},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='indeks-sily-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(url);toast('Резервная копия подготовлена')};
 document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();
 document.getElementById('scheduleImportBtn').onclick=()=>document.getElementById('scheduleImportFile').click();
 document.getElementById('scheduleImportFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(data.format!=='indeks-sily-schedule-v1'||!data.leagueName||!Array.isArray(data.teams)||!Array.isArray(data.games))throw Error('Неверный формат');const names=data.teams.map(x=>typeof x==='string'?x:x.name);if(names.length<2||names.some(x=>!x)||new Set(names.map(x=>x.toLowerCase())).size!==names.length)throw Error('Некорректный список команд');const ids=new Map(names.map(name=>[name,uid()]));const seen=new Set();for(const g of data.games){if(!/^\d{4}-\d{2}-\d{2}$/.test(g.date)||!ids.has(g.home)||!ids.has(g.away)||g.home===g.away)throw Error('Ошибка даты или команд в матче');const key=g.date+'|'+[g.home,g.away].sort().join('|');if(seen.has(key))throw Error('Повтор матча: '+key);seen.add(key)}const l={id:uid(),name:data.leagueName,teams:names.map(name=>({id:ids.get(name),name,points:1000,startPoints:1000,homePoints:1000,awayPoints:1000,startHomePoints:1000,startAwayPoints:1000,deleted:false,notes:''})),matches:[],fixtures:[],archives:[]};for(const g of data.games){const home=l.teams.find(t=>t.name===g.home),away=l.teams.find(t=>t.name===g.away),fc=makeForecast(home,away,l,dateOnlyIso(g.date));l.fixtures.push({id:uid(),teamA:home.id,teamB:away.id,date:dateOnlyIso(g.date),forecast:fc})}ask('Импортировать календарь?',`Будет создана новая лига «${l.name}»: ${l.teams.length} команд и ${l.fixtures.length} запланированных матчей. Существующие данные останутся без изменений.`,()=>{db.leagues.push(l);current=l.id;persist();render();document.getElementById('scheduleImportInfo').textContent=`Импортировано: ${l.teams.length} команд, ${l.fixtures.length} матчей`;toast('Календарь импортирован')})}catch(err){toast('Ошибка файла календаря: '+(err.message||'неверный формат'))}e.target.value=''};
@@ -475,8 +482,8 @@ document.getElementById('resetLeague').onclick=()=>ask('Сбросить тек�
 document.getElementById('deleteLeague').onclick=()=>{if(db.leagues.length===1){toast('Нельзя удалить последнюю лигу');return}ask('Удалить лигу?','Все команды, матчи и архивы этой лиги будут удалены.',()=>{db.leagues=db.leagues.filter(l=>l.id!==current);current=db.leagues[0].id;persist();render();toast('Лига удалена')})};
 document.getElementById('cancelDialog').onclick=()=>document.getElementById('confirmDialog').close();
 document.getElementById('confirmAction').onclick=()=>{document.getElementById('confirmDialog').close();if(pending)pending();pending=null};
-window.addEventListener('storage',()=>{db=load();render()});
+window.addEventListener('storage',()=>{});
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
-render();
+initializeStorage().then(()=>{document.getElementById('bootOverlay')?.remove();render();toast('Данные готовы · IndexedDB активна')}).catch(err=>{const o=document.getElementById('bootOverlay');if(o)o.innerHTML='<div><h2>Не удалось открыть хранилище</h2><p>'+String(err.message||err)+'</p><p>Не очищай данные браузера. Закрой другие вкладки приложения и попробуй обновить страницу.</p></div>';console.error(err)});
 </script>
 </body></html>
