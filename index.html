@@ -69,7 +69,7 @@ canvas{width:100%;height:190px;display:block;background:var(--panel2);border-rad
 </head>
 <body>
 <div id="bootOverlay" style="position:fixed;inset:0;z-index:9999;background:#101923;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px"><div><h2>Подготовка хранилища…</h2><p>Проверяем и переносим данные. Не закрывай приложение.</p></div></div>
-<header><h1>Индекс силы</h1><small>Персональная спортивная аналитика · версия 5.6</small></header>
+<header><h1>Индекс силы</h1><small>Персональная спортивная аналитика · версия 5.5</small></header>
 <main>
  <div class="row between"><div class="grow"><label for="leagueSelect">Текущая лига</label><select id="leagueSelect"></select></div><button id="addLeagueBtn" style="margin-top:24px">＋ Лига</button></div>
  <nav>
@@ -120,17 +120,15 @@ canvas{width:100%;height:190px;display:block;background:var(--panel2);border-rad
    <p class="small">Каждая линия показывает изменение качества прогнозов по мере накопления матчей. Скользящий режим усредняет последние 30 или 50 матчей (в начале сезона — все доступные). Чем ниже значение, тем лучше. В расчёт входят и нейтральные прогнозы 50/50.</p>
    <div id="brierLeagueToggles" class="actions" style="margin:8px 0"></div><canvas id="brierChart" width="700" height="270" aria-label="График Brier Score по лигам"></canvas><div id="brierChartLegend" class="small" style="margin-top:8px"></div>
   </div>
-  <div class="card" id="productionWeightCard"><h2>Основные веса прогноза</h2>
-   <p class="small">Эти веса используются в рабочих прогнозах только выбранной лиги. У каждой лиги собственные настройки. Сумма должна составлять ровно 100%. Уже сохранённые результаты и прогнозы прошлых матчей не переписываются.</p>
-   <div class="formgrid">
-    <div><label for="mainWeightRating">Общий индекс ИС, %</label><input id="mainWeightRating" type="number" min="0" max="100" step="5"></div>
-    <div><label for="mainWeightVenue">Домашний/гостевой ИС, %</label><input id="mainWeightVenue" type="number" min="0" max="100" step="5"></div>
-    <div><label for="mainWeightWins">Процент побед, %</label><input id="mainWeightWins" type="number" min="0" max="100" step="5"></div>
-    <div><label for="mainWeightStability">Стабильность, %</label><input id="mainWeightStability" type="number" min="0" max="100" step="5"></div>
-   </div>
-   <div class="row between" style="margin-top:10px"><span class="small">Сумма весов</span><b id="mainWeightTotal">100%</b></div>
-   <div class="actions"><button class="primary" id="saveMainWeights">Сохранить для этой лиги</button><button class="ghost" id="resetMainWeights">Вернуть 35/35/20/10</button></div>
-   <div id="mainWeightStatus" class="small" style="margin-top:9px"></div>
+  <div class="card" id="mainWeightsCard"><h2>Основные веса · текущая лига</h2>
+   <p class="small">Эти веса используются в рабочих прогнозах выбранной лиги. При применении приложение пересчитывает всю историю матчей хронологически и обновляет основную статистику и график Brier. Настройки каждой лиги хранятся отдельно.</p>
+   <div class="lab-weight"><div class="row between"><label for="mainWeightRating">Общий индекс ИС</label><b id="mainWeightRatingValue">35%</b></div><input id="mainWeightRating" type="range" min="0" max="100" step="5" value="35"></div>
+   <div class="lab-weight"><div class="row between"><label for="mainWeightVenue">Домашний/гостевой индекс</label><b id="mainWeightVenueValue">35%</b></div><input id="mainWeightVenue" type="range" min="0" max="100" step="5" value="35"></div>
+   <div class="lab-weight"><div class="row between"><label for="mainWeightWins">Процент побед</label><b id="mainWeightWinsValue">20%</b></div><input id="mainWeightWins" type="range" min="0" max="100" step="5" value="20"></div>
+   <div class="lab-weight"><div class="row between"><label for="mainWeightStability">Стабильность</label><b id="mainWeightStabilityValue">10%</b></div><input id="mainWeightStability" type="range" min="0" max="100" step="5" value="10"></div>
+   <div class="row between" style="margin-top:8px"><span class="small">Сумма весов</span><b id="mainWeightTotal">100%</b></div>
+   <div class="actions"><button class="primary" id="applyMainWeights">Применить и пересчитать историю</button><button class="ghost" id="resetMainWeights">35/35/20/10</button></div>
+   <div id="mainWeightStatus" class="small" style="margin-top:10px">Текущие веса: 35/35/20/10.</div>
   </div>
   <div class="card" id="weightLabCard"><h2>Лаборатория прогнозов</h2>
    <p class="small">Экспериментально проверяй веса четырёх компонентов на истории выбранной лиги. Пересчёт идёт хронологически: для каждого матча используются только результаты, которые были известны до него. Основная модель и сохранённые прогнозы не меняются.</p>
@@ -143,7 +141,7 @@ canvas{width:100%;height:190px;display:block;background:var(--panel2);border-rad
    <div class="actions"><button class="primary" id="runWeightLab">Проверить веса</button><button class="ghost" id="resetWeightLab">Сбросить 35/35/20/10</button></div>
    <div id="weightLabResult" class="small" style="margin-top:12px">Измени веса и запусти проверку. Результат сравнит экспериментальную модель с исходными весами на одинаковых матчах.</div>
   </div>
-  <div class="card"><h2>Эффективность прогноза</h2><p class="small">Для новых матчей сохраняются предматчевые коэффициент и итоговая вероятность. Она учитывает общую калибровку и фактическое отклонение результатов каждой команды от прогнозов. Для старых матчей можно восстановить прогноз по рейтингу и статистике, которые были до каждого матча. Такие значения будут помечены как восстановленные и могут отличаться от коэффициентов, которые отображались тогда.</p><div class="actions"><button class="primary" id="restoreOldForecasts">Восстановить прогнозы старых матчей</button></div><div id="restoreForecastStatus" class="small" style="margin-top:8px"></div><div id="forecastSummary"></div></div>
+  <div class="card"><h2>Эффективность прогноза</h2><p class="small">Основная статистика и график Brier пересчитываются по текущим весам для всей истории лиги. Пересчёт идёт хронологически: для каждого матча используются только результаты, известные до него. Сохранённые ранее прогнозы не перезаписываются. Калибровка также пересчитывается отдельно по этой же истории.</p><div class="actions"><button class="primary" id="restoreOldForecasts">Восстановить прогнозы старых матчей</button></div><div id="restoreForecastStatus" class="small" style="margin-top:8px"></div><div id="forecastSummary"></div></div>
   <div class="card"><h2>Эффективность команд</h2><p class="small">Команды сравниваются отдельно в матчах, где они были фаворитами и андердогами. «Средний прогноз» — ожидаемая вероятность победы команды; «Факт» — реальный процент её побед. Точность показывает, насколько часто оправдывался сам прогноз.</p><div id="forecastTeams"></div></div>
  </section>
  <section id="archive" class="view" hidden>
@@ -163,13 +161,12 @@ canvas{width:100%;height:190px;display:block;background:var(--panel2);border-rad
 <div id="toast"></div>
 <script>
 const KEY='indeks-sily-v1';
-const DEFAULT_FORECAST_WEIGHTS=[35,35,20,10],KHL_FORECAST_WEIGHTS=[10,5,35,50];
 const IDB_NAME='indeks-sily-storage',IDB_VERSION=2,IDB_STORE='appState',IDB_META='metadata';
 const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
 let db=load(),current=db.leagues[0]?.id||null,pending=null,editingTeam=null,idb=null,storageReady=false,writeQueue=Promise.resolve(),storageWritePending=false;
 window.standingsSortField='points';window.standingsSortDir=-1;
 const calibrationCache=new WeakMap(),calibrationEvaluationCache=new WeakMap();
-function normalizeData(x){if(!x||!Array.isArray(x.leagues))throw Error('Повреждённая структура данных');x.leagues.forEach(l=>{l.archives ||= [];l.teams ||= [];l.matches ||= [];l.fixtures ||= [];if(!Array.isArray(l.forecastWeights)||l.forecastWeights.length!==4||l.forecastWeights.some(v=>!Number.isFinite(Number(v))||Number(v)<0)||l.forecastWeights.reduce((a,b)=>a+Number(b),0)!==100)l.forecastWeights=/кхл/i.test(l.name||'')?[...KHL_FORECAST_WEIGHTS]:[...DEFAULT_FORECAST_WEIGHTS];else l.forecastWeights=l.forecastWeights.map(Number);l.teams.forEach(t=>{t.startPoints=Number.isFinite(t.startPoints)?t.startPoints:1000;t.startHomePoints=Number.isFinite(t.startHomePoints)?t.startHomePoints:1000;t.startAwayPoints=Number.isFinite(t.startAwayPoints)?t.startAwayPoints:1000;t.notes ||= ''})});return x}
+function normalizeData(x){if(!x||!Array.isArray(x.leagues))throw Error('Повреждённая структура данных');x.leagues.forEach(l=>{l.archives ||= [];l.teams ||= [];l.matches ||= [];l.fixtures ||= [];l.teams.forEach(t=>{t.startPoints=Number.isFinite(t.startPoints)?t.startPoints:1000;t.startHomePoints=Number.isFinite(t.startHomePoints)?t.startHomePoints:1000;t.startAwayPoints=Number.isFinite(t.startAwayPoints)?t.startAwayPoints:1000;t.notes ||= ''})});return x}
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Array.isArray(x.leagues))return normalizeData(x)}catch(e){}return {leagues:[{id:uid(),name:'Моя лига',teams:[],matches:[],archives:[]}]}}
 function openDatabase(){return new Promise((resolve,reject)=>{const req=indexedDB.open(IDB_NAME,IDB_VERSION);req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(IDB_STORE))d.createObjectStore(IDB_STORE);if(!d.objectStoreNames.contains(IDB_META))d.createObjectStore(IDB_META)};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||Error('Не удалось открыть IndexedDB'));req.onblocked=()=>reject(Error('Хранилище занято другой вкладкой'))})}
 function idbGet(){return new Promise((resolve,reject)=>{const tx=idb.transaction(IDB_STORE,'readonly'),req=tx.objectStore(IDB_STORE).get('main');req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)})}
@@ -276,7 +273,7 @@ function render(){
  const opts=activeTeams().map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');
  for(const id of ['chartTeam','fixtureA','fixtureB']){const e=document.getElementById(id),old=e.value;e.innerHTML=opts;if(activeTeams().some(t=>t.id===old))e.value=old}
  const csel=document.getElementById('calendarTeam'),cold=csel.value;csel.innerHTML='<option value="all">Все команды</option>'+opts;if(cold==='all'||activeTeams().some(t=>t.id===cold))csel.value=cold;else csel.value='all';
- renderHistory();renderRecent();renderTeams();renderCalendar();renderTodayDashboard();renderChart();renderMovers();renderLeagueStats();renderStability();renderMainWeightSettings();renderForecastAnalytics();renderBrierChart();renderArchives();persist();updateStorageUsage();
+ renderHistory();renderRecent();renderTeams();renderCalendar();renderTodayDashboard();renderChart();renderMovers();renderLeagueStats();renderStability();renderForecastAnalytics();renderBrierChart();renderArchives();persist();updateStorageUsage();
 }
 function localDateKey(v){const d=new Date(v);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 function dateInputToday(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
@@ -290,7 +287,7 @@ function renderTodayDashboard(){
  list.innerHTML=rows.join('')+`<div class="row between" style="padding-top:10px"><span class="small">Всего: ${totalPlayed+totalUpcoming} матчей</span><b class="today-counts">🟢 ${totalPlayed}　⚪ ${totalUpcoming}</b></div>`;
 }
 function brierSeriesForLeague(l,mode){
- const matches=sortedMatches(l).filter(m=>m.forecast&&Number.isFinite(m.forecast.homeWinProbability));let sum=0,rollingSum=0;const errors=[],out=[],windowSize=mode==='cumulative'?0:Number(mode);
+ const matches=buildActiveForecastHistory(l);let sum=0,rollingSum=0;const errors=[],out=[],windowSize=mode==='cumulative'?0:Number(mode);
  for(let i=0;i<matches.length;i++){const m=matches[i],p=Math.max(0,Math.min(1,m.forecast.homeWinProbability)),actual=m.winner===(m.homeTeamId||m.teamA)?1:0,loss=(p-actual)**2;sum+=loss;errors.push(loss);rollingSum+=loss;
   if(mode==='cumulative')out.push({x:i+1,y:sum/(i+1)});
   else{if(errors.length>windowSize)rollingSum-=errors[i-windowSize];out.push({x:i+1,y:rollingSum/Math.min(i+1,windowSize)})}
@@ -345,10 +342,14 @@ function stabilityFor(t,l=league()){
  }
  const vals=moves.filter(x=>x.id===t.id).map(x=>x.pct);if(vals.length<2)return {score:null,games:vals.length};const mean=vals.reduce((a,b)=>a+b,0)/vals.length,sd=Math.sqrt(vals.reduce((a,b)=>a+(b-mean)**2,0)/vals.length);return {score:Math.max(0,Math.min(100,100/(1+sd*300))),games:vals.length};
 }
-function weightsForLeague(l=league()){const w=Array.isArray(l?.forecastWeights)?l.forecastWeights.map(Number):DEFAULT_FORECAST_WEIGHTS;return w.length===4&&w.every(Number.isFinite)&&w.reduce((a,b)=>a+b,0)===100?w:DEFAULT_FORECAST_WEIGHTS}
-function renderMainWeightSettings(){const l=league();if(!l)return;const w=weightsForLeague(l),ids=['mainWeightRating','mainWeightVenue','mainWeightWins','mainWeightStability'];ids.forEach((id,i)=>{const el=document.getElementById(id);if(el)el.value=w[i]});updateMainWeightUI()}
-function updateMainWeightUI(){const ids=['mainWeightRating','mainWeightVenue','mainWeightWins','mainWeightStability'],values=ids.map(id=>Number(document.getElementById(id)?.value));const valid=values.every(Number.isInteger)&&values.every(v=>v>=0&&v<=100&&v%5===0),sum=values.reduce((a,b)=>a+(Number.isFinite(b)?b:0),0),total=document.getElementById('mainWeightTotal'),save=document.getElementById('saveMainWeights');if(total){total.textContent=sum+'%';total.style.color=valid&&sum===100?'var(--green)':'var(--red)'}if(save)save.disabled=!(valid&&sum===100)}
+const DEFAULT_FORECAST_WEIGHTS=[35,35,20,10];
+function getForecastWeights(l=league()){
+ const w=Array.isArray(l?.forecastWeights)?l.forecastWeights.map(Number):DEFAULT_FORECAST_WEIGHTS.slice();
+ return w.length===4&&w.every(x=>Number.isFinite(x)&&x>=0)&&w.reduce((a,b)=>a+b,0)===100?w:DEFAULT_FORECAST_WEIGHTS.slice();
+}
+function invalidateForecastCaches(l){if(l){calibrationCache.delete(l);calibrationEvaluationCache.delete(l)}}
 function forecastCoefficients(home,away,l=league()){
+ const weights=getForecastWeights(l);
  const component=(team,venuePoints)=>{
   const stats=statsFor(team,l),reliability=Math.min(1,stats.games/5);
   const rating=100*(Number(team.points??1000)/1000);
@@ -356,7 +357,7 @@ function forecastCoefficients(home,away,l=league()){
   const winRate=50+(stats.pct-50)*reliability;
   const rawStability=stabilityFor(team,l).score;
   const stability=50+((rawStability==null?50:rawStability)-50)*reliability;
-  const w=weightsForLeague(l);return w[0]/100*rating+w[1]/100*venue+w[2]/100*winRate+w[3]/100*stability;
+  return weights[0]/100*rating+weights[1]/100*venue+weights[2]/100*winRate+weights[3]/100*stability;
  };
  const homeStrength=component(home,home.homePoints),awayStrength=component(away,away.awayPoints),difference=homeStrength-awayStrength;
  const share=1/(1+Math.exp(-difference/20));
@@ -365,18 +366,18 @@ function forecastCoefficients(home,away,l=league()){
 }
 // Build a clean chronological history from results, so legacy forecasts saved at result-entry time cannot leak future information.
 function buildReconstructedForecastHistory(l){
- const matches=sortedMatches(l),last=matches[matches.length-1],weightSignature=weightsForLeague(l).join('/'),signature=matches.length+'|'+(last?.id||'')+'|'+(last?.date||'')+'|w:'+weightSignature;
+ const matches=sortedMatches(l),last=matches[matches.length-1],weights=getForecastWeights(l),signature=matches.length+'|'+(last?.id||'')+'|'+(last?.date||'')+'|'+weights.join(',');
  const cached=calibrationCache.get(l);if(cached&&cached.signature===signature)return cached.history;
  // Fast incremental path when exactly one new completed match was added.
- if(cached&&cached.weightSignature===weightSignature&&matches.length===cached.matchCount+1&&matches[matches.length-2]?.id===cached.lastId){
+ if(cached&&matches.length===cached.matchCount+1&&matches[matches.length-2]?.id===cached.lastId){
   const m=matches[matches.length-1],h=m.homeTeamId||m.teamA,a=m.awayTeamId||m.teamB,replay=cached.replay;
   const home=replay.teams.find(t=>t.id===h),away=replay.teams.find(t=>t.id===a);
   if(home&&away){
-   const f=Number.isFinite(m.forecast?.rawHomeWinProbability)?m.forecast:{...forecastCoefficients(home,away,replay),rawHomeWinProbability:forecastCoefficients(home,away,replay).home/10};
-   cached.history.push({...m,forecast:{home:f.home,away:f.away,homeWinProbability:f.rawHomeWinProbability??f.home/10,rawHomeWinProbability:f.rawHomeWinProbability??f.home/10,reconstructed:true}});
+   const f=forecastCoefficients(home,away,replay);
+   cached.history.push({...m,forecast:{home:f.home,away:f.away,homeWinProbability:f.home/10,rawHomeWinProbability:f.home/10,reconstructed:true}});
   }
   replay.matches.push(m);recalc(replay);
-  calibrationCache.set(l,{signature,weightSignature,history:cached.history,replay,matchCount:matches.length,lastId:last?.id||''});
+  calibrationCache.set(l,{signature,history:cached.history,replay,matchCount:matches.length,lastId:last?.id||''});
   return cached.history;
  }
  const replay={...l,teams:l.teams.map(t=>({...t})),matches:[],fixtures:[]};
@@ -390,7 +391,7 @@ function buildReconstructedForecastHistory(l){
   }
   replay.matches.push(m);recalc(replay);
  }
- calibrationCache.set(l,{signature,weightSignature,history,replay,matchCount:matches.length,lastId:last?.id||''});return history;
+ calibrationCache.set(l,{signature,history,replay,matchCount:matches.length,lastId:last?.id||''});return history;
 }
 function forecastHistory(l,asOfDate){
  const cutoff=asOfDate?new Date(asOfDate).getTime():Infinity;
@@ -441,7 +442,7 @@ function calibratedProbabilityCore(rawHomeProbability,homeId,awayId,l=league(),a
  return Math.max(.05,Math.min(.95,calibrated));
 }
 function evaluateCalibration(l){
- const matches=sortedMatches(l),last=matches[matches.length-1],weightSignature=weightsForLeague(l).join('/'),signature=matches.length+'|'+(last?.id||'')+'|'+(last?.date||'')+'|w:'+weightSignature;
+ const matches=sortedMatches(l),last=matches[matches.length-1],weights=getForecastWeights(l),signature=matches.length+'|'+(last?.id||'')+'|'+(last?.date||'')+'|'+weights.join(',');
  const cached=calibrationEvaluationCache.get(l);if(cached&&cached.signature===signature)return cached.result;
  const history=buildReconstructedForecastHistory(l);let rawBrier=0,calBrier=0,tested=0;
  for(let i=30;i<history.length;i++){
@@ -459,12 +460,45 @@ function calibrateProbability(rawHomeProbability,homeId,awayId,l=league(),asOfDa
  if(!evaluation.improved)return raw;
  return calibratedProbabilityCore(raw,homeId,awayId,l,asOfDate);
 }
+function buildActiveForecastHistory(l=league()){
+ const rawHistory=buildReconstructedForecastHistory(l),evaluation=evaluateCalibration(l);
+ return rawHistory.map((m,i)=>{
+  const h=m.homeTeamId||m.teamA,a=m.awayTeamId||m.teamB,raw=m.forecast.rawHomeWinProbability;
+  const probability=evaluation.improved?calibratedProbabilityCore(raw,h,a,l,m.date,rawHistory.slice(0,i)):raw;
+  return {...m,forecast:{...m.forecast,homeWinProbability:probability,rawHomeWinProbability:raw,reconstructed:true,activeWeights:true}};
+ });
+}
 function makeForecast(home,away,l=league(),asOfDate){
  const coefficients=forecastCoefficients(home,away,l),raw=coefficients.home/10;
  const probability=calibrateProbability(raw,home.id,away.id,l,asOfDate);
  return {home:coefficients.home,away:coefficients.away,homeWinProbability:probability,rawHomeWinProbability:raw,calibrationVersion:1};
 }
 function getLabWeights(){return ['Rating','Venue','Wins','Stability'].map(k=>Number(document.getElementById('labWeight'+k)?.value||0))}
+function readMainWeightInputs(){return ['Rating','Venue','Wins','Stability'].map(k=>Number(document.getElementById('mainWeight'+k)?.value||0))}
+function updateMainWeightUI(){
+ const keys=['Rating','Venue','Wins','Stability'],weights=readMainWeightInputs(),sum=weights.reduce((a,b)=>a+b,0);
+ keys.forEach((k,i)=>{const out=document.getElementById('mainWeight'+k+'Value');if(out)out.textContent=weights[i]+'%'});
+ const total=document.getElementById('mainWeightTotal');if(total){total.textContent=sum+'%';total.style.color=sum===100?'var(--green)':'var(--red)'}
+ const apply=document.getElementById('applyMainWeights');if(apply)apply.disabled=sum!==100;
+}
+function loadMainWeightUI(){
+ const weights=getForecastWeights(league());
+ ['Rating','Venue','Wins','Stability'].forEach((k,i)=>{const input=document.getElementById('mainWeight'+k);if(input)input.value=weights[i]});
+ updateMainWeightUI();
+ const status=document.getElementById('mainWeightStatus');if(status)status.textContent='Текущие веса этой лиги: '+weights.join('/')+'.';
+}
+function applyMainWeights(){
+ const l=league(),weights=readMainWeightInputs(),sum=weights.reduce((a,b)=>a+b,0),status=document.getElementById('mainWeightStatus');
+ if(sum!==100){if(status)status.textContent='Сумма весов должна быть ровно 100%.';return}
+ l.forecastWeights=weights.slice();invalidateForecastCaches(l);
+ if(status)status.textContent='Пересчитываю историю по весам '+weights.join('/')+'…';
+ persist().then(ok=>{
+  if(!ok){if(status)status.textContent='Не удалось сохранить веса. Проверь IndexedDB.';return}
+  render();
+  if(status)status.textContent='Готово: вся история, основная статистика и график Brier пересчитаны по весам '+weights.join('/')+'. Сохранённые прогнозы и рейтинги не изменены.';
+  toast('Веса применены · история пересчитана');
+ });
+}
 function updateLabWeightUI(){const keys=['Rating','Venue','Wins','Stability'],weights=getLabWeights(),sum=weights.reduce((a,b)=>a+b,0);keys.forEach((k,i)=>{const out=document.getElementById('labWeight'+k+'Value');if(out)out.textContent=weights[i]+'%'});const total=document.getElementById('labWeightTotal');if(total){total.textContent=sum+'%';total.style.color=sum===100?'var(--green)':'var(--red)'}const run=document.getElementById('runWeightLab');if(run)run.disabled=sum!==100}
 function runWeightBacktest(l,weights,limit){
  const matches=sortedMatches(l),n=matches.length,start=Math.max(0,n-limit),teams=l.teams,points=new Map(),homePoints=new Map(),awayPoints=new Map(),stats=new Map(),stability=new Map();
@@ -518,7 +552,7 @@ function restoreHistoricalForecasts(l=league()){
 }
 function renderForecastAnalytics(){
  const l=league(),el=document.getElementById('forecastSummary'),teamEl=document.getElementById('forecastTeams');
- const sample=sortedMatches(l).filter(m=>m.forecast&&Number.isFinite(m.forecast.homeWinProbability));
+ const sample=buildActiveForecastHistory(l);
  if(!sample.length){el.innerHTML='<div class="empty">Пока нет проверенных прогнозов. Если сыгранных матчей нет, используется исходная формула коэффициентов: при равных стартовых рейтингах это 5 : 5 и 50% : 50%. Калибровка выключена до накопления истории.</div>';teamEl.innerHTML='<div class="empty">Командная статистика появится после накопления прогнозов. Поправка для команды требует минимум 8 предыдущих матчей в роли фаворита или андердога.</div>';return}
  let correct=0,upsets=0,neutral=0,decided=0,absError=0,brier=0,confidence=0;
  for(const m of sample){
@@ -531,7 +565,7 @@ function renderForecastAnalytics(){
  el.innerHTML=`<div class="stats"><div class="stat"><b>${sample.length}</b><span>Прогнозов проверено</span></div><div class="stat"><b>${pct==null?'—':pct+'%'}</b><span>Точность среди направленных прогнозов</span></div><div class="stat"><b>${neutral}</b><span>Нейтральных прогнозов 50/50</span></div><div class="stat"><b>${upsets}</b><span>Ошибочных направленных прогнозов</span></div><div class="stat"><b>${(mae*100).toFixed(1).replace('.',',')}%</b><span>Средняя ошибка вероятности</span></div><div class="stat"><b>${brierScore.toFixed(3)}</b><span>Brier Score · меньше лучше</span></div><div class="stat"><b>${(confidence/sample.length*100).toFixed(1).replace('.',',')}%</b><span>Средняя уверенность фаворита</span></div></div><p class="small" style="margin-top:10px">Ровно 50/50 считается нейтральным прогнозом: он не входит в точность и число ошибок, но учитывается в средней ошибке и Brier Score. Brier Score = среднее (вероятность победы хозяев − фактический исход)²; 0,250 соответствует постоянному прогнозу 50/50. Калибровка обучается по хронологии и не использует будущие результаты. До 30 матчей она выключена; общая калибровка может включиться после 20 проверочных матчей и только при улучшении Brier. Индивидуальная поправка требует минимум 8 предыдущих прогнозов команды в соответствующей роли (фаворит/андердог). Для надёжной оценки желательно 100 и больше матчей.</p>`;
  const bands=[{label:'50–60%',min:.5,max:.6},{label:'60–70%',min:.6,max:.7},{label:'70–80%',min:.7,max:.8},{label:'80–90%',min:.8,max:.9},{label:'90–100%',min:.9,max:1.000001}];
  const bandRows=bands.map(b=>{const xs=sample.filter(m=>{const p=Math.max(0,Math.min(1,m.forecast.homeWinProbability)),c=Math.max(p,1-p);return c>=b.min&&c<b.max});const decidedXs=xs.filter(m=>Math.abs(m.forecast.homeWinProbability-.5)>=1e-9);const hits=decidedXs.filter(m=>{const p=m.forecast.homeWinProbability,actual=m.winner===(m.homeTeamId||m.teamA)?1:0;return (p>.5&&actual===1)||(p<.5&&actual===0)}).length;return `<tr><td>${b.label}</td><td>${xs.length}</td><td>${decidedXs.length?Math.round(hits/decidedXs.length*100)+'%':'—'}</td><td>${xs.length?Math.round(xs.reduce((sum,m)=>sum+Math.max(m.forecast.homeWinProbability,1-m.forecast.homeWinProbability),0)/xs.length*100)+'%':'—'}</td></tr>`}).join('');
- const sources=[{label:'Сохранённые',items:sample.filter(m=>!m.forecast.reconstructed)},{label:'Восстановленные',items:sample.filter(m=>m.forecast.reconstructed)}];
+ const sources=[{label:'Пересчитанные по текущим весам',items:sample}];
  const sourceRows=sources.map(x=>{const decidedItems=x.items.filter(m=>Math.abs(m.forecast.homeWinProbability-.5)>=1e-9),h=decidedItems.filter(m=>{const p=m.forecast.homeWinProbability,a=m.winner===(m.homeTeamId||m.teamA)?1:0;return (p>.5&&a===1)||(p<.5&&a===0)}).length;return `<tr><td>${x.label}</td><td>${x.items.length}</td><td>${decidedItems.length?Math.round(h/decidedItems.length*100)+'%':'—'}</td></tr>`}).join('');
  el.innerHTML+=`<div id="calibrationBacktest" class="card" style="margin-top:12px;padding:10px"></div><h3 style="font-size:15px;margin:16px 0 7px">Точность по уверенности фаворита</h3><table><thead><tr><th>Уверенность</th><th>Матчей</th><th>Точность</th><th>Средняя уверенность</th></tr></thead><tbody>${bandRows}</tbody></table><h3 style="font-size:15px;margin:16px 0 7px">По типу прогноза</h3><table><thead><tr><th>Тип</th><th>Матчей</th><th>Точность</th></tr></thead><tbody>${sourceRows}</tbody></table>`;
  // Team effectiveness uses the saved final probability when available; reconstructed matches use their reconstructed probability.
@@ -589,14 +623,15 @@ function resizeTeamLogo(file){return new Promise((resolve,reject)=>{const reader
 function openTeam(id){const t=teams().find(x=>x.id===id);if(!t)return;editingTeam=id;const s=statsFor(t),v=venueStatsFor(t);document.getElementById('teamDialogTitle').textContent=t.name;document.getElementById('teamDialogBody').innerHTML=`<div class="team-hero">${teamLogo(t,'large')}<div><div class="section-kicker">Карточка клуба</div><b>${esc(t.name)}</b><div class="small">Логотип команды</div></div></div><label>Логотип команды</label><input id="teamLogoFile" type="file" accept="image/png,image/jpeg,image/webp"><div class="actions"><button class="ghost" type="button" id="removeTeamLogo">Убрать логотип</button></div><div class="stats"><div class="stat"><b>${fmt(t.points)}</b><span>ИС · общий</span></div><div class="stat"><b>${fmt(t.homePoints)}</b><span>ИСД · дома</span></div><div class="stat"><b>${fmt(t.awayPoints)}</b><span>ИСГ · в гостях</span></div><div class="stat"><b>${v.home.wins}–${v.home.loss}</b><span>Дома · ${v.home.pct}% побед</span></div><div class="stat"><b>${v.away.wins}–${v.away.loss}</b><span>В гостях · ${v.away.pct}% побед</span></div><div class="stat"><b>${s.games}</b><span>Всего матчей · ${s.pct}% побед</span></div></div><label>Название команды</label><input id="editTeamName" value="${esc(t.name)}"><label>Личные заметки</label><textarea id="editTeamNotes" placeholder="Заметки о команде...">${esc(t.notes||'')}</textarea><div class="actions"><button class="danger" id="deleteThisTeam">Удалить команду</button></div>`;document.getElementById('teamDialog').showModal();document.getElementById('teamLogoFile').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){toast('Выбери файл изображения');return}try{const data=await resizeTeamLogo(file);t.logo=data;persist();openTeam(id);render();toast('Логотип загружен')}catch(err){toast('Не удалось обработать изображение')}};document.getElementById('removeTeamLogo').onclick=()=>{delete t.logo;persist();openTeam(id);render();toast('Логотип удалён')};document.getElementById('deleteThisTeam').onclick=()=>{document.getElementById('teamDialog').close();ask('Удалить команду?',`«${t.name}» будет скрыта из таблицы, история останется.`,()=>{t.deleted=true;persist();render()})}}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!==b.dataset.tab);render()});
 document.getElementById('standings').onclick=e=>{const key=e.target.closest('[data-sort]')?.dataset.sort;if(!key)return;if(window.standingsSortField===key)window.standingsSortDir*=-1;else{window.standingsSortField=key;window.standingsSortDir=-1}render()};
-document.getElementById('leagueSelect').onchange=e=>{current=e.target.value;render()};
+document.getElementById('leagueSelect').onchange=e=>{current=e.target.value;loadMainWeightUI();render()};
 document.getElementById('todayLeagueList').onclick=e=>{const id=e.target.closest('[data-today-league]')?.dataset.todayLeague;if(!id)return;current=id;render();const today=dateInputToday();document.getElementById('calendarDate').value=today;document.getElementById('fixtureDate').value=today;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab==='calendar'));document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!=='calendar');renderCalendar()};
 document.getElementById('brierMode').onchange=drawBrierChart;document.getElementById('brierLeagueToggles').onclick=e=>{const id=e.target.closest('[data-brier-league]')?.dataset.brierLeague;if(!id)return;if(window.brierSelectedLeagues.has(id))window.brierSelectedLeagues.delete(id);else window.brierSelectedLeagues.add(id);drawBrierChart()};
 ['mainWeightRating','mainWeightVenue','mainWeightWins','mainWeightStability'].forEach(id=>document.getElementById(id).addEventListener('input',updateMainWeightUI));
-document.getElementById('saveMainWeights').onclick=async()=>{const l=league(),w=['mainWeightRating','mainWeightVenue','mainWeightWins','mainWeightStability'].map(id=>Number(document.getElementById(id).value));if(w.some(v=>!Number.isInteger(v)||v<0||v>100||v%5!==0)||w.reduce((a,b)=>a+b,0)!==100){toast('Проверь веса: шаг 5%, сумма ровно 100%');return}l.forecastWeights=w;calibrationCache.delete(l);calibrationEvaluationCache.delete(l);const ok=await persist();if(ok){render();toast('Основные веса сохранены для '+l.name)}};
-document.getElementById('resetMainWeights').onclick=()=>{['mainWeightRating','mainWeightVenue','mainWeightWins','mainWeightStability'].forEach((id,i)=>document.getElementById(id).value=DEFAULT_FORECAST_WEIGHTS[i]);updateMainWeightUI()};
+document.getElementById('applyMainWeights').onclick=applyMainWeights;
+document.getElementById('resetMainWeights').onclick=()=>{[35,35,20,10].forEach((v,i)=>document.getElementById(['mainWeightRating','mainWeightVenue','mainWeightWins','mainWeightStability'][i]).value=v);updateMainWeightUI()};
+loadMainWeightUI();
 ['labWeightRating','labWeightVenue','labWeightWins','labWeightStability'].forEach(id=>document.getElementById(id).addEventListener('input',updateLabWeightUI));document.getElementById('runWeightLab').onclick=runWeightLab;document.getElementById('resetWeightLab').onclick=()=>{[35,35,20,10].forEach((v,i)=>document.getElementById(['labWeightRating','labWeightVenue','labWeightWins','labWeightStability'][i]).value=v);updateLabWeightUI();document.getElementById('weightLabResult').textContent='Исходные веса восстановлены. Основная модель не менялась.'};updateLabWeightUI();
-document.getElementById('addLeagueBtn').onclick=()=>{const name=prompt('Название новой лиги:');if(!name?.trim())return;const l={id:uid(),name:name.trim(),forecastWeights:/кхл/i.test(name.trim())?[...KHL_FORECAST_WEIGHTS]:[...DEFAULT_FORECAST_WEIGHTS],teams:[],matches:[],archives:[]};db.leagues.push(l);current=l.id;persist();render();toast('Лига создана')};
+document.getElementById('addLeagueBtn').onclick=()=>{const name=prompt('Название новой лиги:');if(!name?.trim())return;const l={id:uid(),name:name.trim(),teams:[],matches:[],archives:[]};db.leagues.push(l);current=l.id;persist();render();toast('Лига создана')};
 document.getElementById('addTeam').onclick=()=>{const input=document.getElementById('teamName'),name=input.value.trim();if(!name)return;if(activeTeams().some(t=>t.name.toLowerCase()===name.toLowerCase())){toast('Такая команда уже есть');return}teams().push({id:uid(),name,points:1000,startPoints:1000,homePoints:1000,awayPoints:1000,startHomePoints:1000,startAwayPoints:1000,deleted:false,notes:''});input.value='';persist();render();toast('Команда добавлена')};
 document.getElementById('calendarDate').onchange=()=>{document.getElementById('fixtureDate').value=document.getElementById('calendarDate').value;renderCalendar()};document.getElementById('calendarTeam').onchange=renderCalendar;
 document.getElementById('fixtureDate').onchange=()=>{document.getElementById('calendarDate').value=document.getElementById('fixtureDate').value;renderCalendar()};
@@ -616,7 +651,7 @@ document.getElementById('restoreOldForecasts').onclick=()=>{const result=restore
 document.getElementById('exportBtn').onclick=async()=>{try{await writeQueue;const blob=new Blob([JSON.stringify({app:'Индекс силы',version:5.6,exportedAt:new Date().toISOString(),db},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='indeks-sily-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Резервная копия подготовлена')}catch(err){toast('Не удалось завершить запись перед экспортом. Повтори попытку.')}};
 document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();
 document.getElementById('scheduleImportBtn').onclick=()=>document.getElementById('scheduleImportFile').click();
-document.getElementById('scheduleImportFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(data.format!=='indeks-sily-schedule-v1'||!data.leagueName||!Array.isArray(data.teams)||!Array.isArray(data.games))throw Error('Неверный формат');const names=data.teams.map(x=>typeof x==='string'?x:x.name);if(names.length<2||names.some(x=>!x)||new Set(names.map(x=>x.toLowerCase())).size!==names.length)throw Error('Некорректный список команд');const ids=new Map(names.map(name=>[name,uid()]));const seen=new Set();for(const g of data.games){if(!/^\d{4}-\d{2}-\d{2}$/.test(g.date)||!ids.has(g.home)||!ids.has(g.away)||g.home===g.away)throw Error('Ошибка даты или команд в матче');const key=g.date+'|'+[g.home,g.away].sort().join('|');if(seen.has(key))throw Error('Повтор матча: '+key);seen.add(key)}const l={id:uid(),name:data.leagueName,forecastWeights:/кхл/i.test(data.leagueName)?[...KHL_FORECAST_WEIGHTS]:[...DEFAULT_FORECAST_WEIGHTS],teams:names.map(name=>({id:ids.get(name),name,points:1000,startPoints:1000,homePoints:1000,awayPoints:1000,startHomePoints:1000,startAwayPoints:1000,deleted:false,notes:''})),matches:[],fixtures:[],archives:[]};for(const g of data.games){const home=l.teams.find(t=>t.name===g.home),away=l.teams.find(t=>t.name===g.away),fc=makeForecast(home,away,l,dateOnlyIso(g.date));l.fixtures.push({id:uid(),teamA:home.id,teamB:away.id,date:dateOnlyIso(g.date),forecast:fc})}ask('Импортировать календарь?',`Будет создана новая лига «${l.name}»: ${l.teams.length} команд и ${l.fixtures.length} запланированных матчей. Существующие данные останутся без изменений.`,()=>{db.leagues.push(l);current=l.id;persist();render();document.getElementById('scheduleImportInfo').textContent=`Импортировано: ${l.teams.length} команд, ${l.fixtures.length} матчей`;toast('Календарь импортирован')})}catch(err){toast('Ошибка файла календаря: '+(err.message||'неверный формат'))}e.target.value=''};
+document.getElementById('scheduleImportFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(data.format!=='indeks-sily-schedule-v1'||!data.leagueName||!Array.isArray(data.teams)||!Array.isArray(data.games))throw Error('Неверный формат');const names=data.teams.map(x=>typeof x==='string'?x:x.name);if(names.length<2||names.some(x=>!x)||new Set(names.map(x=>x.toLowerCase())).size!==names.length)throw Error('Некорректный список команд');const ids=new Map(names.map(name=>[name,uid()]));const seen=new Set();for(const g of data.games){if(!/^\d{4}-\d{2}-\d{2}$/.test(g.date)||!ids.has(g.home)||!ids.has(g.away)||g.home===g.away)throw Error('Ошибка даты или команд в матче');const key=g.date+'|'+[g.home,g.away].sort().join('|');if(seen.has(key))throw Error('Повтор матча: '+key);seen.add(key)}const l={id:uid(),name:data.leagueName,teams:names.map(name=>({id:ids.get(name),name,points:1000,startPoints:1000,homePoints:1000,awayPoints:1000,startHomePoints:1000,startAwayPoints:1000,deleted:false,notes:''})),matches:[],fixtures:[],archives:[]};for(const g of data.games){const home=l.teams.find(t=>t.name===g.home),away=l.teams.find(t=>t.name===g.away),fc=makeForecast(home,away,l,dateOnlyIso(g.date));l.fixtures.push({id:uid(),teamA:home.id,teamB:away.id,date:dateOnlyIso(g.date),forecast:fc})}ask('Импортировать календарь?',`Будет создана новая лига «${l.name}»: ${l.teams.length} команд и ${l.fixtures.length} запланированных матчей. Существующие данные останутся без изменений.`,()=>{db.leagues.push(l);current=l.id;persist();render();document.getElementById('scheduleImportInfo').textContent=`Импортировано: ${l.teams.length} команд, ${l.fixtures.length} матчей`;toast('Календарь импортирован')})}catch(err){toast('Ошибка файла календаря: '+(err.message||'неверный формат'))}e.target.value=''};
 document.getElementById('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text()),incoming=x.db||x;if(!Array.isArray(incoming.leagues))throw Error('Файл не похож на резервную копию');const candidate=normalizeData(JSON.parse(JSON.stringify(incoming)));ask('Восстановить резервную копию?','Текущие данные будут заменены содержимым файла. До подтверждения IndexedDB текущая база не изменится.',async()=>{const previous=db,previousCurrent=current;db=candidate;current=db.leagues[0]?.id||null;const saved=await persist();if(!saved){db=previous;current=previousCurrent;render();throw Error('Не удалось записать резервную копию в IndexedDB')}render();toast('Данные восстановлены')})}catch(err){toast('Не удалось прочитать файл резервной копии: '+(err.message||''))}e.target.value=''};
 document.getElementById('resetLeague').onclick=()=>ask('Сбросить текущий сезон?','Матчи и расписание текущего сезона будут удалены, все команды вернутся к 1000 баллам. Архивы останутся.',()=>{league().matches=[];league().fixtures=[];teams().forEach(t=>{t.startPoints=1000;t.startHomePoints=1000;t.startAwayPoints=1000;t.points=1000;t.homePoints=1000;t.awayPoints=1000});persist();render();toast('Сезон сброшен')});
 document.getElementById('deleteLeague').onclick=()=>{if(db.leagues.length===1){toast('Нельзя удалить последнюю лигу');return}ask('Удалить лигу?','Все команды, матчи и архивы этой лиги будут удалены.',()=>{db.leagues=db.leagues.filter(l=>l.id!==current);current=db.leagues[0].id;persist();render();toast('Лига удалена')})};
@@ -624,6 +659,6 @@ document.getElementById('cancelDialog').onclick=()=>document.getElementById('con
 document.getElementById('confirmAction').onclick=async()=>{document.getElementById('confirmDialog').close();const action=pending;pending=null;if(action){try{await action()}catch(err){console.error(err);toast('Действие не завершено: запись в IndexedDB не подтверждена')}}};
 window.addEventListener('storage',()=>{});
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
-initializeStorage().then(()=>{document.getElementById('bootOverlay')?.remove();render();toast('Данные готовы · IndexedDB активна')}).catch(err=>{const o=document.getElementById('bootOverlay');if(o)o.innerHTML='<div><h2>Не удалось открыть хранилище</h2><p>'+String(err.message||err)+'</p><p>Не очищай данные браузера. Закрой другие вкладки приложения и попробуй обновить страницу.</p></div>';console.error(err)});
+initializeStorage().then(()=>{document.getElementById('bootOverlay')?.remove();loadMainWeightUI();render();toast('Данные готовы · IndexedDB активна')}).catch(err=>{const o=document.getElementById('bootOverlay');if(o)o.innerHTML='<div><h2>Не удалось открыть хранилище</h2><p>'+String(err.message||err)+'</p><p>Не очищай данные браузера. Закрой другие вкладки приложения и попробуй обновить страницу.</p></div>';console.error(err)});
 </script>
 </body></html>
