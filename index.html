@@ -69,7 +69,7 @@ canvas{width:100%;height:190px;display:block;background:var(--panel2);border-rad
 </head>
 <body>
 <div id="bootOverlay" style="position:fixed;inset:0;z-index:9999;background:#101923;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px"><div><h2>Подготовка хранилища…</h2><p>Проверяем и переносим данные. Не закрывай приложение.</p></div></div>
-<header><h1>Индекс силы</h1><small>Персональная спортивная аналитика · версия 5.9</small></header>
+<header><h1>Индекс силы</h1><small>Персональная спортивная аналитика · версия 5.10</small></header>
 <main>
  <div class="row between"><div class="grow"><label for="leagueSelect">Текущая лига</label><select id="leagueSelect"></select></div><button id="addLeagueBtn" style="margin-top:24px">＋ Лига</button></div>
  <nav>
@@ -120,6 +120,7 @@ canvas{width:100%;height:190px;display:block;background:var(--panel2);border-rad
    <p class="small">Каждая линия показывает изменение качества прогнозов по мере накопления матчей. Скользящий режим усредняет последние 30 или 50 матчей (в начале сезона — все доступные). Чем ниже значение, тем лучше. В расчёт входят и нейтральные прогнозы 50/50.</p>
    <div id="brierLeagueToggles" class="actions" style="margin:8px 0"></div><canvas id="brierChart" width="700" height="270" aria-label="График Brier Score по лигам"></canvas><div id="brierChartLegend" class="small" style="margin-top:8px"></div>
   </div>
+  <div class="card"><h2>Сигнал изменения модели</h2><p class="small">Контроль качества каждые 100 завершённых матчей. Сравниваются соседние блоки по 100 матчей; рост Brier означает ухудшение прогнозов. Сигнал — повод проверить внешние факторы, а не доказательство их влияния.</p><div id="modelChangeSignal"><div class="empty">Ожидание данных</div></div></div>
   <div class="card" id="mainWeightsCard"><h2>Основные веса · текущая лига</h2>
    <p class="small">Эти веса используются в рабочих прогнозах выбранной лиги. При применении приложение пересчитывает всю историю матчей хронологически и обновляет основную статистику и график Brier. Настройки каждой лиги хранятся отдельно.</p>
    <div class="lab-weight"><div class="row between"><label for="mainWeightRating">Общий индекс ИС</label><b id="mainWeightRatingValue">35%</b></div><input id="mainWeightRating" type="range" min="0" max="100" step="5" value="35"></div>
@@ -273,7 +274,7 @@ function render(){
  const opts=activeTeams().map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');
  for(const id of ['chartTeam','fixtureA','fixtureB']){const e=document.getElementById(id),old=e.value;e.innerHTML=opts;if(activeTeams().some(t=>t.id===old))e.value=old}
  const csel=document.getElementById('calendarTeam'),cold=csel.value;csel.innerHTML='<option value="all">Все команды</option>'+opts;if(cold==='all'||activeTeams().some(t=>t.id===cold))csel.value=cold;else csel.value='all';
- renderHistory();renderRecent();renderTeams();renderCalendar();renderTodayDashboard();renderChart();renderMovers();renderLeagueStats();renderStability();renderForecastAnalytics();renderBrierChart();renderArchives();persist();updateStorageUsage();
+ renderHistory();renderRecent();renderTeams();renderCalendar();renderTodayDashboard();renderChart();renderMovers();renderLeagueStats();renderStability();renderForecastAnalytics();renderModelChangeSignal();renderBrierChart();renderArchives();persist();updateStorageUsage();
 }
 function localDateKey(v){const d=new Date(v);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 function dateInputToday(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
@@ -378,7 +379,8 @@ function forecastCoefficients(home,away,l=league()){
  const homeStrength=component(home,home.homePoints),awayStrength=component(away,away.awayPoints),difference=homeStrength-awayStrength;
  const share=1/(1+Math.exp(-difference/20));
  const homeCoefficient=Math.round((1+8*share)*10)/10;
- return {home:homeCoefficient,away:Math.round((10-homeCoefficient)*10)/10};
+ const rawHomeWinProbability=Math.max(.1,Math.min(.9,share));
+ return {home:homeCoefficient,away:Math.round((10-homeCoefficient)*10)/10,rawHomeWinProbability};
 }
 // Build a clean chronological history from results, so legacy forecasts saved at result-entry time cannot leak future information.
 function buildReconstructedForecastHistory(l){
@@ -390,7 +392,7 @@ function buildReconstructedForecastHistory(l){
   const home=replay.teams.find(t=>t.id===h),away=replay.teams.find(t=>t.id===a);
   if(home&&away){
    const f=forecastCoefficients(home,away,replay);
-   cached.history.push({...m,forecast:{home:f.home,away:f.away,homeWinProbability:f.home/10,rawHomeWinProbability:f.home/10,reconstructed:true}});
+   cached.history.push({...m,forecast:{home:f.home,away:f.away,homeWinProbability:f.rawHomeWinProbability,rawHomeWinProbability:f.rawHomeWinProbability,reconstructed:true}});
   }
   replay.matches.push(m);recordReplayStability(replay,m);recalc(replay);
   calibrationCache.set(l,{signature,history:cached.history,replay,matchCount:matches.length,lastId:last?.id||''});
@@ -403,7 +405,7 @@ function buildReconstructedForecastHistory(l){
   const h=m.homeTeamId||m.teamA,a=m.awayTeamId||m.teamB;
   if(h&&a&&h!==a){
    const home=replay.teams.find(t=>t.id===h),away=replay.teams.find(t=>t.id===a);
-   if(home&&away){const f=forecastCoefficients(home,away,replay);history.push({...m,forecast:{home:f.home,away:f.away,homeWinProbability:f.home/10,rawHomeWinProbability:f.home/10,reconstructed:true}})}
+   if(home&&away){const f=forecastCoefficients(home,away,replay);history.push({...m,forecast:{home:f.home,away:f.away,homeWinProbability:f.rawHomeWinProbability,rawHomeWinProbability:f.rawHomeWinProbability,reconstructed:true}})}
   }
   replay.matches.push(m);recordReplayStability(replay,m);recalc(replay);
  }
@@ -485,7 +487,7 @@ function buildActiveForecastHistory(l=league()){
  });
 }
 function makeForecast(home,away,l=league(),asOfDate){
- const coefficients=forecastCoefficients(home,away,l),raw=coefficients.home/10;
+ const coefficients=forecastCoefficients(home,away,l),raw=coefficients.rawHomeWinProbability;
  const probability=calibrateProbability(raw,home.id,away.id,l,asOfDate);
  return {home:coefficients.home,away:coefficients.away,homeWinProbability:probability,rawHomeWinProbability:raw,calibrationVersion:1};
 }
@@ -620,7 +622,7 @@ function restoreHistoricalForecasts(l=league()){
   else if(homeId&&awayId&&homeId!==awayId&&replay.teams.some(t=>t.id===homeId)&&replay.teams.some(t=>t.id===awayId)){
    const home=replay.teams.find(t=>t.id===homeId),away=replay.teams.find(t=>t.id===awayId);
    const forecast=forecastCoefficients(home,away,replay);
-   m.forecast={home:forecast.home,away:forecast.away,homeWinProbability:forecast.home/10,reconstructed:true};
+   m.forecast={home:forecast.home,away:forecast.away,homeWinProbability:forecast.rawHomeWinProbability,rawHomeWinProbability:forecast.rawHomeWinProbability,reconstructed:true};
    restored++;
   }else if(!m.forecast)skipped++;
   replay.matches.push(m);
@@ -631,6 +633,39 @@ function restoreHistoricalForecasts(l=league()){
  if(status)status.textContent=`Восстановлено: ${restored} · Уже было сохранено: ${existing} · Пропущено (нет данных о хозяевах/гостях): ${skipped}`;
  renderForecastAnalytics();
  return {restored,skipped,existing};
+}
+function renderModelChangeSignal(){
+ const el=document.getElementById('modelChangeSignal');if(!el)return;
+ const l=league(),history=buildActiveForecastHistory(l);
+ if(!history.length){el.innerHTML='<div class="empty">Пока нет проверенных прогнозов</div>';return}
+ // Keep durable checkpoints per league. A checkpoint is created once for each completed block of 100 matches.
+ l.modelSignalChecks=Array.isArray(l.modelSignalChecks)?l.modelSignalChecks:[];
+ const known=new Set(l.modelSignalChecks.map(x=>x.through));
+ const brierOf=items=>items.reduce((sum,m)=>{const p=Math.max(0,Math.min(1,Number(m.forecast?.homeWinProbability)||.5)),actual=m.winner===(m.homeTeamId||m.teamA)?1:0;return sum+(p-actual)**2},0)/items.length;
+ let changed=false;
+ for(let end=100;end<=history.length;end+=100){
+  if(known.has(end))continue;
+  const block=history.slice(end-100,end),previous=history.slice(end-200,end-100);
+  const score=brierOf(block),previousScore=previous.length===100?brierOf(previous):null;
+  const delta=previousScore==null?null:score-previousScore;
+  l.modelSignalChecks.push({through:end,brier:score,previousBrier:previousScore,delta,createdAt:new Date().toISOString()});
+  known.add(end);changed=true;
+ }
+ l.modelSignalChecks.sort((a,b)=>a.through-b.through);
+ if(changed)persist();
+ const checks=l.modelSignalChecks,latest=checks[checks.length-1],prior=checks[checks.length-2];
+ const recent50=history.slice(-50),prior50=history.slice(-100,-50);
+ const shortDelta=recent50.length===50&&prior50.length===50?brierOf(recent50)-brierOf(prior50):null;
+ let status='Недостаточно данных',tone='muted',detail='Для первого сравнения нужны 200 завершённых матчей: два соседних блока по 100.';
+ if(latest?.delta!=null){
+  const worsening=latest.delta>=.02,consecutive=worsening&&prior?.delta!=null&&prior.delta>=.01;
+  if(consecutive){status='Устойчивое ухудшение';tone='negative';detail='Два контрольных периода подряд показывают рост Brier. Стоит проверить календарь, составы и текущую форму.'}
+  else if(worsening){status='Есть сигнал ухудшения';tone='negative';detail='Последний блок заметно хуже предыдущего. Пока это единичный сигнал — проверь следующий контрольный период.'}
+  else if(latest.delta<=-.02){status='Качество улучшилось';tone='positive';detail='Последний блок заметно лучше предыдущего.'}
+  else{status='Без существенных изменений';tone='positive';detail='Последний блок не показывает заметного ухудшения относительно предыдущего.'}
+ }
+ const fmt=x=>x==null?'—':x.toFixed(3);
+ el.innerHTML=`<div class="stats"><div class="stat"><b class="${tone}">${status}</b><span>Текущий статус</span></div><div class="stat"><b>${history.length}</b><span>Матчей в истории</span></div><div class="stat"><b>${fmt(latest?.brier??null)}</b><span>Brier последнего блока из 100</span></div><div class="stat"><b>${latest?.delta==null?'—':(latest.delta>0?'+':'')+fmt(latest.delta)}</b><span>Изменение к прошлым 100</span></div><div class="stat"><b>${shortDelta==null?'—':(shortDelta>0?'+':'')+fmt(shortDelta)}</b><span>Разница последних 50 к предыдущим 50</span></div><div class="stat"><b>${checks.length}</b><span>Контрольных точек</span></div></div><p class="small" style="margin-top:9px">${detail}</p>${checks.length?`<h3 style="font-size:14px;margin:14px 0 6px">История проверок</h3><div class="forecast-table-wrap"><table class="forecast-table"><thead><tr><th>После матчей</th><th>Brier · 100 матчей</th><th>Изменение</th><th>Оценка</th></tr></thead><tbody>${checks.slice().reverse().map(x=>`<tr><td>${x.through}</td><td>${fmt(x.brier)}</td><td>${x.delta==null?'—':(x.delta>0?'+':'')+fmt(x.delta)}</td><td>${x.delta==null?'База':x.delta>=.02?'Ухудшение':x.delta<=-.02?'Улучшение':'Стабильно'}</td></tr>`).join('')}</tbody></table></div>`:''}<p class="small">Порог заметного изменения: 0,020 Brier. Проверка не меняет веса, прогнозы, рейтинги и настройки калибровки. При первой загрузке старые блоки могут быть рассчитаны задним числом по доступной истории.</p>`;
 }
 function renderForecastAnalytics(){
  const l=league(),el=document.getElementById('forecastSummary'),teamEl=document.getElementById('forecastTeams');
