@@ -69,7 +69,7 @@ canvas{width:100%;height:190px;display:block;background:var(--panel2);border-rad
 </head>
 <body>
 <div id="bootOverlay" style="position:fixed;inset:0;z-index:9999;background:#101923;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px"><div><h2>Подготовка хранилища…</h2><p>Проверяем и переносим данные. Не закрывай приложение.</p></div></div>
-<header><h1>Индекс силы</h1><small>Персональная спортивная аналитика · версия 5.7</small></header>
+<header><h1>Индекс силы</h1><small>Персональная спортивная аналитика · версия 5.9</small></header>
 <main>
  <div class="row between"><div class="grow"><label for="leagueSelect">Текущая лига</label><select id="leagueSelect"></select></div><button id="addLeagueBtn" style="margin-top:24px">＋ Лига</button></div>
  <nav>
@@ -138,7 +138,7 @@ canvas{width:100%;height:190px;display:block;background:var(--panel2);border-rad
    <div class="lab-weight"><div class="row between"><label for="labWeightWins">Процент побед</label><b id="labWeightWinsValue">20%</b></div><input id="labWeightWins" type="range" min="0" max="100" step="5" value="20"></div>
    <div class="lab-weight"><div class="row between"><label for="labWeightStability">Стабильность</label><b id="labWeightStabilityValue">10%</b></div><input id="labWeightStability" type="range" min="0" max="100" step="5" value="10"></div>
    <div class="row between" style="margin-top:8px"><span class="small">Сумма весов</span><b id="labWeightTotal">100%</b></div>
-   <div class="actions"><button class="primary" id="runWeightLab">Проверить веса</button><button class="ghost" id="resetWeightLab">Сбросить 35/35/20/10</button></div>
+   <div class="actions"><button class="primary" id="runWeightLab">Проверить веса</button><button class="ghost" id="autoFindWeights">Найти лучшие веса автоматически</button><button class="ghost" id="resetWeightLab">Сбросить 35/35/20/10</button></div>
    <div id="weightLabResult" class="small" style="margin-top:12px">Измени веса и запусти проверку. Результат покажет сравнение сырых и откалиброванных вероятностей с исходными весами на одинаковых матчах.</div>
   </div>
   <div class="card"><h2>Эффективность прогноза</h2><p class="small">Основная статистика и график Brier пересчитываются по текущим весам для всей истории лиги. Пересчёт идёт хронологически: для каждого матча используются только результаты, известные до него. Сохранённые ранее прогнозы не перезаписываются. Калибровка также пересчитывается отдельно по этой же истории.</p><div class="actions"><button class="primary" id="restoreOldForecasts">Восстановить прогнозы старых матчей</button></div><div id="restoreForecastStatus" class="small" style="margin-top:8px"></div><div id="forecastSummary"></div></div>
@@ -516,7 +516,7 @@ function applyMainWeights(){
  });
 }
 function updateLabWeightUI(){const keys=['Rating','Venue','Wins','Stability'],weights=getLabWeights(),sum=weights.reduce((a,b)=>a+b,0);keys.forEach((k,i)=>{const out=document.getElementById('labWeight'+k+'Value');if(out)out.textContent=weights[i]+'%'});const total=document.getElementById('labWeightTotal');if(total){total.textContent=sum+'%';total.style.color=sum===100?'var(--green)':'var(--red)'}const run=document.getElementById('runWeightLab');if(run)run.disabled=sum!==100}
-function runWeightBacktest(l,weights,limit){
+function runWeightBacktest(l,weights,limit,range){
  const matches=sortedMatches(l),teams=l.teams,points=new Map(),homePoints=new Map(),awayPoints=new Map(),stats=new Map(),stability=new Map(),history=[];
  for(const t of teams){points.set(t.id,Number(t.startPoints)||1000);homePoints.set(t.id,Number(t.startHomePoints)||1000);awayPoints.set(t.id,Number(t.startAwayPoints)||1000);stats.set(t.id,{games:0,wins:0});stability.set(t.id,{n:0,sum:0,sumSq:0})}
  const scoreStability=id=>{const x=stability.get(id);if(!x||x.n<2)return null;const mean=x.sum/x.n,variance=Math.max(0,x.sumSq/x.n-mean*mean),sd=Math.sqrt(variance);return Math.max(0,Math.min(100,100/(1+sd*300)))};
@@ -539,17 +539,19 @@ function runWeightBacktest(l,weights,limit){
   for(const id of [m.winner,m.loser]){const st=stats.get(id);if(st){st.games++;if(m.winner===id)st.wins++}}
  }
  if(!history.length)return {rawBrier:null,calibratedBrier:null,tested:0,calibrationImproved:false};
+ if(range?.rawOnly){const from=Math.max(0,range.from||0),to=Math.min(history.length,range.to??history.length);let score=0,n=0;for(let i=from;i<to;i++){const m=history[i],h=m.homeTeamId||m.teamA,p=m.forecast.rawHomeWinProbability,actual=m.winner===h?1:0;score+=(p-actual)**2;n++}return {rawBrier:n?score/n:null,tested:n}};
  // Use the exact same chronological calibration gate and core as the live league statistics.
  let calibrationRaw=0,calibrationAdjusted=0,calibrationTested=0;
- for(let i=30;i<history.length;i++){
+ const calibrationEnd=range?.gateEnd!=null?Math.min(history.length,range.gateEnd):history.length;
+ for(let i=30;i<calibrationEnd;i++){
   const m=history[i],h=m.homeTeamId||m.teamA,a=m.awayTeamId||m.teamB,raw=m.forecast.rawHomeWinProbability;
   const calibrated=calibratedProbabilityCore(raw,h,a,l,m.date,history.slice(0,i)),actual=m.winner===h?1:0;
   calibrationRaw+=(raw-actual)**2;calibrationAdjusted+=(calibrated-actual)**2;calibrationTested++;
  }
  const calibrationImproved=calibrationTested>=20&&calibrationAdjusted/calibrationTested<calibrationRaw/calibrationTested-.0005;
- const start=Number.isFinite(limit)?Math.max(0,history.length-limit):0;
+ const start=range?.from!=null?Math.max(0,range.from):(Number.isFinite(limit)?Math.max(0,history.length-limit):0),end=range?.to!=null?Math.min(history.length,range.to):history.length;
  let rawBrier=0,calibratedBrier=0,tested=0;
- for(let i=start;i<history.length;i++){
+ for(let i=start;i<end;i++){
   const m=history[i],h=m.homeTeamId||m.teamA,a=m.awayTeamId||m.teamB,raw=m.forecast.rawHomeWinProbability,actual=m.winner===h?1:0;
   const calibrated=calibrationImproved?calibratedProbabilityCore(raw,h,a,l,m.date,history.slice(0,i)):raw;
   rawBrier+=(raw-actual)**2;calibratedBrier+=(calibrated-actual)**2;tested++;
@@ -574,6 +576,36 @@ function runWeightLab(){
  <div class="lab-result-grid"><div class="lab-result"><b>${candidate.calibratedBrier.toFixed(3)}</b><span>Эксперимент</span></div><div class="lab-result"><b>${baseline.calibratedBrier.toFixed(3)}</b><span>Исходные веса</span></div><div class="lab-result"><b>${fmtDelta(deltaCal)}</b><span>Разница · меньше лучше</span></div></div>
  <p style="margin:7px 0;color:${color(deltaCal)}"><b>${verdict(deltaCal)}</b></p>
  <p class="small" style="margin:8px 0 0">Калибровка для каждого набора весов проверяется отдельно на хронологической истории, без будущих результатов. Для включения требуется минимум 20 проверочных матчей после первых 30 и улучшение Brier не менее чем на 0,0005. Для выбранного окна калибровка обучается на всей доступной предшествующей истории, как в основной статистике. Калибровка не меняет рабочую модель и сохранённые прогнозы.</p>`;
+}
+function findBestWeights(){
+ const l=league(),out=document.getElementById('weightLabResult'),button=document.getElementById('autoFindWeights');
+ const total=sortedMatches(l).filter(m=>m.winner&&m.loser).length;
+ if(total<60){out.innerHTML='<b>Пока мало данных.</b><p class="small">Для автоматического подбора нужно хотя бы 60 завершённых матчей.</p>';return}
+ button.disabled=true;document.getElementById('runWeightLab').disabled=true;
+ out.innerHTML='<b>Подбираю веса…</b><p class="small">Перебираю все комбинации с шагом 5%. Основная модель и сохранённые данные не меняются.</p>';
+ setTimeout(()=>{
+  try{
+   const n=sortedMatches(l).filter(m=>m.winner&&m.loser).length,split=Math.max(30,Math.floor(n*.7)),limit=document.getElementById('labSample').value;
+   const from=limit==='all'?split:Math.max(split,n-Number(limit));
+   const trainEnd=split, candidates=[];
+   // Exhaustive grid: all four weights in 5-point increments, summing to 100.
+   for(let a=0;a<=100;a+=5)for(let b=0;b<=100-a;b+=5)for(let c=0;c<=100-a-b;c+=5){const d=100-a-b-c,weights=[a,b,c,d];const score=runWeightBacktest(l,weights,Infinity,{rawOnly:true,from:0,to:trainEnd});if(score.tested)candidates.push({weights,train:score.rawBrier})}
+   candidates.sort((x,y)=>x.train-y.train);const shortlist=candidates.slice(0,12);
+   const base=runWeightBacktest(l,[35,35,20,10],Infinity,{from,to:n,gateEnd:trainEnd});
+   const evaluated=shortlist.map(x=>({...x,result:runWeightBacktest(l,x.weights,Infinity,{from,to:n,gateEnd:trainEnd})})).filter(x=>x.result.tested).sort((x,y)=>x.result.calibratedBrier-y.result.calibratedBrier);
+   if(!evaluated.length)throw Error('Не удалось оценить комбинации на контрольной выборке');
+   const best=evaluated[0],delta=best.result.calibratedBrier-base.calibratedBrier,fmt=x=>x==null?'—':x.toFixed(3),wins=evaluated.filter(x=>x.result.calibratedBrier<base.calibratedBrier).length;
+   out.innerHTML=`<b>Автоподбор завершён · ${esc(l.name)}</b>
+    <p class="small" style="margin:7px 0">Перебрано ${candidates.length.toLocaleString('ru-RU')} комбинаций с шагом 5%. Подбор: первые ${trainEnd} матчей (${Math.round(trainEnd/n*100)}%) · независимая проверка: ${best.result.tested} последующих матчей (${Math.round(best.result.tested/n*100)}%).</p>
+    <div class="lab-result-grid"><div class="lab-result"><b>${best.weights.join('/')}</b><span>Лучшие веса по контрольной выборке</span></div><div class="lab-result"><b>${fmt(best.result.calibratedBrier)}</b><span>Brier кандидата после калибровки</span></div><div class="lab-result"><b>${fmt(base.calibratedBrier)}</b><span>Brier действующей базы 35/35/20/10</span></div><div class="lab-result"><b>${delta>0?'+':''}${fmt(delta)}</b><span>Разница · меньше лучше</span></div></div>
+    <p style="margin:8px 0;color:${delta<-.0005?'var(--green)':delta>.0005?'var(--red)':'var(--muted)'}"><b>${delta<-.0005?'Найдено улучшение на контрольных матчах':delta>.0005?'Текущие базовые веса оказались лучше':'Заметного преимущества нет'}</b></p>
+    <p class="small">На контрольной выборке лучше базы: ${wins} из ${evaluated.length} проверенных финалистов. Сырые вероятности ранжировались на обучающей части, финальный выбор — по откалиброванному Brier на более поздних матчах. Это снижает риск подгонки под всю историю, но не гарантирует будущего преимущества.</p>
+    <div class="actions"><button class="primary" id="useAutoWeights">Загрузить ${best.weights.join('/')} в ползунки</button><button class="ghost" id="showAutoTop">Показать топ-5</button></div><div id="autoTopResults"></div>`;
+   document.getElementById('useAutoWeights').onclick=()=>{best.weights.forEach((v,i)=>document.getElementById(['labWeightRating','labWeightVenue','labWeightWins','labWeightStability'][i]).value=v);updateLabWeightUI();out.insertAdjacentHTML('beforeend','<p class="small">Веса загружены в экспериментальные ползунки. Нажми «Проверить веса» для полного сравнения. Основная модель не изменена.</p>')};
+   document.getElementById('showAutoTop').onclick=()=>{document.getElementById('autoTopResults').innerHTML='<h3 style="font-size:14px;margin:12px 0 6px">Топ-5 на контрольной выборке</h3><table><thead><tr><th>Веса</th><th>Brier после калибровки</th><th>Без калибровки</th></tr></thead><tbody>'+evaluated.slice(0,5).map(x=>`<tr><td>${x.weights.join('/')}</td><td>${fmt(x.result.calibratedBrier)}</td><td>${fmt(x.result.rawBrier)}</td></tr>`).join('')+'</tbody></table>'};
+  }catch(err){out.innerHTML='<b>Не удалось завершить подбор.</b><p class="small">'+esc(err.message||String(err))+'</p>'}
+  finally{button.disabled=false;updateLabWeightUI()}
+ },30);
 }
 function renderStability(){const el=document.getElementById('stabilityStats'),items=activeTeams().map(t=>({name:t.name,...stabilityFor(t)})).sort((a,b)=>(b.score??-1)-(a.score??-1));el.innerHTML=items.length?`<table><thead><tr><th>Команда</th><th>Коэффициент</th><th>Матчей</th></tr></thead><tbody>${items.map(x=>`<tr><td>${esc(x.name)}</td><td class="points">${x.score==null?'—':fmt(x.score)}</td><td>${x.games}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Добавь команды и сыгранные матчи</div>'}
 function renderLeagueStats(){const el=document.getElementById('leagueStats'),l=league(),ts=activeTeams(),ms=sortedMatches(l);if(!ts.length){el.innerHTML='<div class="empty">Пока нет данных</div>';return}const wins=ms.length,ot=ms.filter(m=>m.outcome==='ot').length,top=[...ts].sort((a,b)=>b.points-a.points)[0],bottom=[...ts].sort((a,b)=>a.points-b.points)[0];let best=0,worst=0,streakTeam='—',streakType='',cur=0,curType='',curTeam='';for(const t of ts){let n=0,type='';for(const m of ms){if(m.winner===t.id||m.loser===t.id){const won=m.winner===t.id,nt=won?'W':'L';if(nt===type)n++;else{type=nt;n=1}if(n>best){best=n;streakTeam=t.name;streakType=won?'побед':'поражений'}}}}el.innerHTML=`<div class="stats"><div class="stat"><b>${ms.length}</b><span>Сыграно матчей</span></div><div class="stat"><b>${ot}</b><span>Решено в ОТ</span></div><div class="stat"><b>${ms.length?Math.round((ms.length-ot)/ms.length*100):0}%</b><span>В основное время</span></div><div class="stat"><b>${fmt(top.points)}</b><span>Макс. ИС · ${esc(top.name)}</span></div><div class="stat"><b>${fmt(bottom.points)}</b><span>Мин. ИС · ${esc(bottom.name)}</span></div><div class="stat"><b>${best?best+' '+streakType:'—'}</b><span>Лучшая серия · ${esc(streakTeam)}</span></div></div><h3 style="font-size:14px;margin:14px 0 6px">Индексы команд</h3><table><thead><tr><th>Команда</th><th>ИС</th><th>ИСД</th><th>ИСГ</th></tr></thead><tbody>${ts.slice().sort((a,b)=>b.points-a.points).map(t=>`<tr><td>${esc(t.name)}</td><td>${fmt(t.points)}</td><td>${fmt(t.homePoints)}</td><td>${fmt(t.awayPoints)}</td></tr>`).join('')}</tbody></table>`}
@@ -680,7 +712,7 @@ document.getElementById('brierMode').onchange=drawBrierChart;document.getElement
 document.getElementById('applyMainWeights').onclick=applyMainWeights;
 document.getElementById('resetMainWeights').onclick=()=>{[35,35,20,10].forEach((v,i)=>document.getElementById(['mainWeightRating','mainWeightVenue','mainWeightWins','mainWeightStability'][i]).value=v);updateMainWeightUI()};
 loadMainWeightUI();
-['labWeightRating','labWeightVenue','labWeightWins','labWeightStability'].forEach(id=>document.getElementById(id).addEventListener('input',updateLabWeightUI));document.getElementById('runWeightLab').onclick=runWeightLab;document.getElementById('resetWeightLab').onclick=()=>{[35,35,20,10].forEach((v,i)=>document.getElementById(['labWeightRating','labWeightVenue','labWeightWins','labWeightStability'][i]).value=v);updateLabWeightUI();document.getElementById('weightLabResult').textContent='Исходные веса восстановлены. Основная модель не менялась.'};updateLabWeightUI();
+['labWeightRating','labWeightVenue','labWeightWins','labWeightStability'].forEach(id=>document.getElementById(id).addEventListener('input',updateLabWeightUI));document.getElementById('runWeightLab').onclick=runWeightLab;document.getElementById('autoFindWeights').onclick=findBestWeights;document.getElementById('resetWeightLab').onclick=()=>{[35,35,20,10].forEach((v,i)=>document.getElementById(['labWeightRating','labWeightVenue','labWeightWins','labWeightStability'][i]).value=v);updateLabWeightUI();document.getElementById('weightLabResult').textContent='Исходные веса восстановлены. Основная модель не менялась.'};updateLabWeightUI();
 document.getElementById('addLeagueBtn').onclick=()=>{const name=prompt('Название новой лиги:');if(!name?.trim())return;const l={id:uid(),name:name.trim(),teams:[],matches:[],archives:[]};db.leagues.push(l);current=l.id;persist();render();toast('Лига создана')};
 document.getElementById('addTeam').onclick=()=>{const input=document.getElementById('teamName'),name=input.value.trim();if(!name)return;if(activeTeams().some(t=>t.name.toLowerCase()===name.toLowerCase())){toast('Такая команда уже есть');return}teams().push({id:uid(),name,points:1000,startPoints:1000,homePoints:1000,awayPoints:1000,startHomePoints:1000,startAwayPoints:1000,deleted:false,notes:''});input.value='';persist();render();toast('Команда добавлена')};
 document.getElementById('calendarDate').onchange=()=>{document.getElementById('fixtureDate').value=document.getElementById('calendarDate').value;renderCalendar()};document.getElementById('calendarTeam').onchange=renderCalendar;
@@ -698,7 +730,7 @@ document.getElementById('chartTeam').onchange=drawChart;document.getElementById(
 document.getElementById('archiveSeason').onclick=()=>{const l=league();if(!l.matches.length&&!(l.fixtures||[]).length){toast('В этом сезоне ещё нет матчей');return}const name=document.getElementById('seasonName').value.trim()||('Сезон от '+new Date().toLocaleDateString('ru-RU'));ask('Архивировать сезон?',`Сохранить «${name}» и очистить матчи текущего сезона? Команды останутся в лиге.`,()=>{recalc(l);l.archives.push({id:uid(),name,archivedAt:new Date().toISOString(),teams:JSON.parse(JSON.stringify(l.teams)),matches:JSON.parse(JSON.stringify(l.matches)),fixtures:JSON.parse(JSON.stringify(l.fixtures||[]))});l.matches=[];l.fixtures=[];l.teams.forEach(t=>{t.startPoints=1000;t.startHomePoints=1000;t.startAwayPoints=1000;t.points=1000;t.homePoints=1000;t.awayPoints=1000});document.getElementById('seasonName').value='';persist();render();toast('Сезон сохранён в архив')})};
 document.getElementById('archives').onclick=e=>{const id=e.target.dataset.viewArchive;if(!id)return;const a=league().archives.find(x=>x.id===id);if(a)alert(`${a.name}\n\n${a.teams.slice().sort((x,y)=>y.points-x.points).map((t,i)=>`${i+1}. ${t.name} — ${fmt(t.points)}`).join('\n')}`)};
 document.getElementById('restoreOldForecasts').onclick=()=>{const result=restoreHistoricalForecasts();toast(result.restored?`Восстановлено прогнозов: ${result.restored}`:'Новых старых прогнозов для восстановления нет')};
-document.getElementById('exportBtn').onclick=async()=>{try{await writeQueue;const blob=new Blob([JSON.stringify({app:'Индекс силы',version:5.7,exportedAt:new Date().toISOString(),db},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='indeks-sily-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Резервная копия подготовлена')}catch(err){toast('Не удалось завершить запись перед экспортом. Повтори попытку.')}};
+document.getElementById('exportBtn').onclick=async()=>{try{await writeQueue;const blob=new Blob([JSON.stringify({app:'Индекс силы',version:5.9,exportedAt:new Date().toISOString(),db},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='indeks-sily-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Резервная копия подготовлена')}catch(err){toast('Не удалось завершить запись перед экспортом. Повтори попытку.')}};
 document.getElementById('importBtn').onclick=()=>document.getElementById('importFile').click();
 document.getElementById('scheduleImportBtn').onclick=()=>document.getElementById('scheduleImportFile').click();
 document.getElementById('scheduleImportFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(data.format!=='indeks-sily-schedule-v1'||!data.leagueName||!Array.isArray(data.teams)||!Array.isArray(data.games))throw Error('Неверный формат');const names=data.teams.map(x=>typeof x==='string'?x:x.name);if(names.length<2||names.some(x=>!x)||new Set(names.map(x=>x.toLowerCase())).size!==names.length)throw Error('Некорректный список команд');const ids=new Map(names.map(name=>[name,uid()]));const seen=new Set();for(const g of data.games){if(!/^\d{4}-\d{2}-\d{2}$/.test(g.date)||!ids.has(g.home)||!ids.has(g.away)||g.home===g.away)throw Error('Ошибка даты или команд в матче');const key=g.date+'|'+[g.home,g.away].sort().join('|');if(seen.has(key))throw Error('Повтор матча: '+key);seen.add(key)}const l={id:uid(),name:data.leagueName,teams:names.map(name=>({id:ids.get(name),name,points:1000,startPoints:1000,homePoints:1000,awayPoints:1000,startHomePoints:1000,startAwayPoints:1000,deleted:false,notes:''})),matches:[],fixtures:[],archives:[]};for(const g of data.games){const home=l.teams.find(t=>t.name===g.home),away=l.teams.find(t=>t.name===g.away),fc=makeForecast(home,away,l,dateOnlyIso(g.date));l.fixtures.push({id:uid(),teamA:home.id,teamB:away.id,date:dateOnlyIso(g.date),forecast:fc})}ask('Импортировать календарь?',`Будет создана новая лига «${l.name}»: ${l.teams.length} команд и ${l.fixtures.length} запланированных матчей. Существующие данные останутся без изменений.`,()=>{db.leagues.push(l);current=l.id;persist();render();document.getElementById('scheduleImportInfo').textContent=`Импортировано: ${l.teams.length} команд, ${l.fixtures.length} матчей`;toast('Календарь импортирован')})}catch(err){toast('Ошибка файла календаря: '+(err.message||'неверный формат'))}e.target.value=''};
