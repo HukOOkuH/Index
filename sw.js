@@ -1,4 +1,4 @@
-const CACHE_NAME = 'indeks-sily-v5.12';
+const CACHE_NAME = 'indeks-sily-v5.13';
 const CORE = ['./', './index.html'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(CORE)));
